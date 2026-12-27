@@ -15,14 +15,15 @@ const icona = c => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 // ---- dati salvati sul telefono ----
 const leggi = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-let miei = leggi('miei', []), correzioni = leggi('correzioni', {});
+// un punto salvato male non deve bloccare la mappa
+let miei = leggi('miei', []).filter(p => Number.isFinite(p?.lon) && Number.isFinite(p?.lat)), correzioni = leggi('correzioni', {});
 const luoghi = () => [...miei, ...DATI.luoghi.map(p => ({ ...p, ...correzioni[p.id] }))];
 const trova = id => luoghi().find(p => p.id === id);
 const xy = p => [p.lon, p.lat];
 
 const rete = Nav.crea(DATI.nodi, DATI.archi);
 const s = { pos: null, prec: null, bussola: null, segui: false, manuale: false, scelgo: false, luogo: null, piano: null, naviga: false, arrivato: false, cat: '', aperta: false };
-const CENTRO = [34.7885, 25.2548];
+const CENTRO = [34.7885, 25.2548], RESORT = [[34.7848, 25.2500], [34.7922, 25.2602]];
 
 // ---- mappa ----
 const strato = (id, type, k, paint, extra) => ({ id, type, source: 'resort', filter: ['==', ['get', 'k'], k], paint, ...extra });
@@ -30,7 +31,7 @@ const largo = (a, b) => ['interpolate', ['exponential', 2], ['zoom'], 15, a, 20,
 const tondo = { layout: { 'line-cap': 'round', 'line-join': 'round' } };
 const vuota = { type: 'FeatureCollection', features: [] };
 const mappa = new maplibregl.Map({
-  container: 'mappa', center: CENTRO, zoom: 15.4, minZoom: 13.5, maxZoom: 20.5, maxPitch: 0,
+  container: 'mappa', bounds: RESORT, fitBoundsOptions: { padding: { top: 30, left: 24, right: 24, bottom: 30 } }, minZoom: 13.5, maxZoom: 20.5, maxPitch: 0,
   maxBounds: [[34.765, 25.235], [34.812, 25.275]], attributionControl: false,
   style: {
     version: 8, sources: {
@@ -64,9 +65,14 @@ mappa.on('load', () => { disegnaPosizione(); aggiorna(); });
 mappa.on('dragstart', () => { s.segui = false; $('segui').setAttribute('aria-pressed', false); });
 mappa.on('click', e => {
   if (!s.scelgo) return;
-  s.scelto = true; s.pos = [e.lngLat.lng, e.lngLat.lat]; s.prec = 0;
-  disegnaPosizione(); testoScelta();
+  s.scelto = [e.lngLat.lng, e.lngLat.lat];
+  if (s.scelgo === 'io') { s.pos = s.scelto; s.prec = 0; disegnaPosizione(); } else segna(s.scelto);
+  testoScelta();
 });
+// Segnaposto provvisorio del punto che si sta aggiungendo o spostando.
+const nuovoEl = document.createElement('div'); nuovoEl.className = 'pin meta'; nuovoEl.innerHTML = `<i>${icona('miei')}</i>`;
+const nuovo = new maplibregl.Marker({ element: nuovoEl, anchor: 'top', offset: [0, -21] });
+function segna(p) { s.nuovo = p; if (p) nuovo.setLngLat(p).addTo(mappa); else nuovo.remove(); }
 
 let pin = {};
 function disegnaPin() {
@@ -153,6 +159,21 @@ function inquadra(subito) {
   mappa.easeTo({ center: s.pos, zoom: subito ? Math.max(mappa.getZoom(), s.naviga ? 18.3 : 17.2) : mappa.getZoom(), bearing: s.naviga && verso() != null ? verso() : mappa.getBearing(), offset: [0, s.naviga ? 40 : -$('foglio').offsetHeight / 3], duration: 380 });
 }
 
+function zoom(d) {
+  inq = Date.now(); // non far interrompere lo zoom dall'inseguimento della posizione
+  // con tocchi ravvicinati si somma allo zoom di arrivo, non a quello a metà animazione
+  const z = Math.max(13.5, Math.min(20.5, Math.round(((s.zoomMeta ?? mappa.getZoom()) + d) * 2) / 2));
+  mappa.easeTo({ zoom: z, duration: 280, ...(s.segui && s.pos ? { center: s.pos, offset: [0, s.naviga ? 40 : -$('foglio').offsetHeight / 3] } : {}) });
+  s.zoomMeta = z;
+}
+mappa.on('moveend', () => { s.zoomMeta = null; });
+function vistaIntera() {
+  segui(false);
+  const h = innerHeight, sotto = Math.min($('foglio').offsetHeight + 20, h * 0.6);
+  mappa.fitBounds(RESORT, { padding: { top: Math.min(s.naviga ? 100 : 30, h * 0.2), left: 24, right: 24, bottom: Math.max(30, sotto) }, bearing: 0, duration: 500 });
+}
+$('piu').onclick = () => zoom(1); $('meno').onclick = () => zoom(-1); $('intera').onclick = vistaIntera;
+
 // ---- percorso ----
 const metri = m => m < 1000 ? `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
 const minuti = m => `${Math.max(1, Math.round(m / 75))} min a piedi`;
@@ -201,7 +222,7 @@ function freccia() {
 function mostra(id) {
   for (const x of ['scegli', 'luogo', 'modifica', 'naviga']) $(x).hidden = x !== id;
   $('guida').hidden = id !== 'naviga';
-  document.body.classList.toggle('guida', id === 'naviga'); document.body.classList.toggle('scelta', id === 'scegli');
+  document.body.classList.toggle('guida', id === 'naviga'); document.body.classList.toggle('scelta', id === 'scegli'); document.body.classList.toggle('scrive', id === 'modifica');
   s.pannello = id; foglio();
 }
 const foglio = () => { $('foglio').hidden = !s.pannello && $('avviso').hidden; };
@@ -236,18 +257,33 @@ function menu(si) {
   if (si) { categorie(); lista(); $('lista').scrollTop = 0; $('chiudiMenu').focus(); }
 }
 // ---- posizione indicata a mano ----
+const vicino = () => s.pos && Nav.dist(s.pos, CENTRO) <= 2000;
 function testoScelta() {
+  const io = s.scelgo === 'io';
+  $('sIo').hidden = io || !vicino();
+  $('sFatto').textContent = io ? 'Sono qui' : 'Va bene qui'; $('sFatto').hidden = !s.scelto;
+  if (!io) {
+    $('sTitolo').textContent = s.scelto ? 'È il punto giusto?' : 'Tocca la mappa dove si trova il punto';
+    $('sTesto').textContent = s.scelto ? 'Se non è giusto, tocca un altro punto.' : 'Trascina o allarga la mappa per trovare il posto, poi toccalo.';
+    return;
+  }
   $('sTitolo').textContent = s.scelto ? 'Sei nel punto blu?' : 'Tocca la mappa dove ti trovi';
   $('sTesto').textContent = s.scelto ? 'Se non è giusto, tocca un altro punto.' : 'Trascina o allarga la mappa per trovare il posto, poi toccalo.';
-  $('sFatto').hidden = !s.scelto;
 }
-function scegli() {
+// cosa: 'io' = dove sono, 'aggiungi' = nuovo punto personale, 'sposta' = cambia posto al luogo in modifica
+function scegli(cosa) {
   menu(false); nascondiAvviso(); segui(false); primo = false;
-  s.prima = { pos: s.pos, prec: s.prec, pannello: s.pannello }; s.scelgo = true; s.scelto = false;
+  s.prima = { pos: s.pos, prec: s.prec, pannello: s.pannello, nuovo: s.nuovo }; s.scelgo = cosa; s.scelto = null;
   testoScelta(); mostra('scegli');
 }
 function fineScelta(ok) {
-  s.scelgo = false;
+  if (!s.scelgo) return;
+  const cosa = s.scelgo; s.scelgo = false;
+  if (cosa !== 'io') {
+    if (!ok) segna(s.prima.nuovo);
+    if (ok && cosa === 'aggiungi') return modifica(null);
+    return mostra(s.prima.pannello);
+  }
   if (ok) s.manuale = true;
   else { s.pos = s.prima.pos; s.prec = s.prima.prec; if (s.pos) disegnaPosizione(); else io.remove(); }
   mostra(s.prima.pannello); aggiorna();
@@ -255,16 +291,17 @@ function fineScelta(ok) {
   else if (s.luogo) apri(s.luogo);
 }
 function apri(id) {
-  menu(false);
+  menu(false); segna(null);
   const p = trova(id); s.luogo = id; s.arrivato = false;
   $('lNome').textContent = $('nNome').textContent = p.nome;
   $('lOrari').textContent = p.orari ? `Orari: ${p.orari}${p.fonte ? ` (${p.fonte}, da verificare)` : ''}` : 'Orari non disponibili';
-  $('lNota').textContent = p.nota || ''; $('lCirca').hidden = !p.circa;
+  if (p.cat === 'miei') $('lOrari').textContent = p.orari;
+  $('lNota').textContent = p.cat === 'miei' ? 'Lo vedi solo tu, su questo telefono.' : p.nota || ''; $('lCirca').hidden = !p.circa;
   mostra('luogo'); filtraPin(); aggiorna(); segui(false);
   const b = new maplibregl.LngLatBounds(xy(p), xy(p)); if (via) via.linea.forEach(c => b.extend(c));
   mappa.fitBounds(b, { padding: { top: 70, left: 50, right: 70, bottom: $('foglio').offsetHeight + 40 }, maxZoom: 18, bearing: 0, duration: 500 });
 }
-function chiudi() { s.luogo = null; s.naviga = false; s.piano = null; mostra(null); categorie(); filtraPin(); aggiorna(); }
+function chiudi() { segna(null); s.luogo = null; s.naviga = false; s.piano = null; mostra(null); categorie(); filtraPin(); aggiorna(); }
 
 let veglia = null;
 async function sveglio() { try { if (s.naviga && !document.hidden) veglia = await navigator.wakeLock?.request('screen'); } catch { /* non supportato */ } }
@@ -278,7 +315,8 @@ $('panino').onclick = () => menu(true);
 $('chiudiMenu').onclick = $('velo').onclick = () => { menu(false); $('panino').focus(); };
 addEventListener('keydown', e => { if (e.key === 'Escape' && s.aperta) $('chiudiMenu').click(); });
 $('filtro').onclick = () => { s.cat = ''; categorie(); filtraPin(); };
-$('aMano').onclick = $('manuale').onclick = scegli;
+$('aMano').onclick = $('manuale').onclick = () => scegli('io');
+$('sIo').onclick = () => { s.scelto = s.pos; segna(s.pos); fineScelta(true); };
 $('sFatto').onclick = () => fineScelta(true);
 $('sAnnulla').onclick = () => fineScelta(false);
 $('avvisoChiudi').onclick = nascondiAvviso;
@@ -289,18 +327,18 @@ $('segui').onclick = () => { avviaBussola(); if (s.manuale) { s.manuale = false;
 let mod = null;
 function modifica(id) {
   mod = id; const p = id && trova(id), mio = id && miei.some(m => m.id === id);
-  $('mTitolo').textContent = id ? 'Correggi questo luogo' : 'Salva dove sono';
+  $('mTitolo').textContent = mio ? 'Modifica il tuo punto' : id ? 'Correggi questo luogo' : 'Come si chiama?';
   $('mNome').value = p?.nome || ''; $('mNome').placeholder = id ? '' : 'Per esempio: la mia camera'; $('mOrari').value = p?.orari || '';
-  $('mQui').checked = false; $('mQuiRiga').style.display = id && s.pos ? 'flex' : 'none';
+  $('mQui').checked = false; $('mSposta').hidden = !id; $('mQuiRiga').style.display = id && vicino() ? 'flex' : 'none';
   $('mElimina').hidden = !(mio || correzioni[id]); $('mElimina').textContent = mio ? 'Elimina' : 'Ripristina';
   mostra('modifica'); $('mNome').focus();
 }
 $('salva').onclick = () => {
   if (s.naviga) return;
-  if (!s.pos || Nav.dist(s.pos, CENTRO) > 2000) return avvisa('Per salvare un punto mi serve la tua posizione nel resort.', true);
-  modifica(null);
+  chiudi(); scegli('aggiungi');
 };
 $('correggi').onclick = () => modifica(s.luogo);
+$('mSposta').onclick = () => scegli('sposta');
 $('mAnnulla').onclick = () => mod ? apri(mod) : chiudi();
 $('mElimina').onclick = () => {
   if (miei.some(m => m.id === mod)) { miei = miei.filter(m => m.id !== mod); scrivi('miei', miei); disegnaPin(); chiudi(); }
@@ -309,7 +347,9 @@ $('mElimina').onclick = () => {
 $('modifica').onsubmit = e => {
   e.preventDefault();
   const nome = $('mNome').value.trim(), orari = $('mOrari').value.trim(); if (!nome) return;
-  const qui = s.pos && (!mod || $('mQui').checked) ? { lon: s.pos[0], lat: s.pos[1], circa: false } : {};
+  if (!mod && !s.nuovo) return scegli('aggiungi');
+  const dove = mod && $('mQui').checked && vicino() ? s.pos : s.nuovo;
+  const qui = dove ? { lon: dove[0], lat: dove[1], circa: false } : {};
   let id = mod, ok;
   const mio = miei.find(m => m.id === mod);
   if (!mod) { id = 'mio-' + Date.now(); miei.unshift({ id, nome, orari, cat: 'miei', ...qui }); ok = scrivi('miei', miei); }
@@ -318,7 +358,7 @@ $('modifica').onsubmit = e => {
     const p = trova(mod);
     correzioni[mod] = { ...correzioni[mod], nome, ...(orari !== p.orari ? { orari, fonte: '' } : {}), ...qui }; ok = scrivi('correzioni', correzioni);
   }
-  disegnaPin(); apri(id);
+  s.cat = ''; disegnaPin(); categorie(); apri(id);
   if (!ok) avvisa('Il browser non permette di salvare: il punto si perderà alla chiusura.', false);
 };
 
