@@ -50,6 +50,9 @@ const mappa = new maplibregl.Map({
       strato('stradina', 'line', 'stradina', { 'line-color': '#fff', 'line-width': largo(1.6, 26) }, tondo),
       strato('vialetto', 'line', 'vialetto', { 'line-color': '#fff', 'line-width': largo(2.2, 34) }, tondo),
       strato('strada', 'line', 'strada', { 'line-color': '#fff', 'line-width': largo(3.5, 50) }, tondo),
+      // scale: tratteggio che ricorda i gradini
+      strato('scala1', 'line', 'scala', { 'line-color': '#a5815a', 'line-width': largo(2.6, 34) }),
+      strato('scala2', 'line', 'scala', { 'line-color': '#fff', 'line-width': largo(1.8, 28), 'line-dasharray': [0.25, 0.18] }),
       strato('edificio', 'fill', 'edificio', { 'fill-color': '#d6b98f', 'fill-outline-color': '#ab8a5c' }),
       strato('piscina', 'fill', 'piscina', { 'fill-color': '#3fb4d8' }),
       strato('pontile', 'fill', 'pontile', { 'fill-color': '#a5815a' }),
