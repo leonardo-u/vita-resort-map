@@ -184,7 +184,7 @@ function aggiorna() {
   const p = s.luogo && trova(s.luogo);
   if (p && s.pos && Nav.dist(s.pos, CENTRO) <= 2000) {
     if (!s.piano || s.piano.id !== p.id || Nav.dist(s.piano.dest, xy(p)) > 0) s.piano = { id: p.id, ...rete.verso(xy(p)) };
-    via = rete.percorso(s.pos, s.piano, s.manuale ? null : s.prec ?? 10);
+    via = rete.percorso(s.pos, s.piano, s.manuale ? null : s.prec ?? 10, Date.now(), s.moto && Date.now() - s.moto.t < 4000 ? s.moto.h : null);
   }
   disegnaPosizione();
   mappa.getSource('rotta')?.setData(via ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.naviga && via.agganciato ? cammino() : via.linea } } : vuota);
