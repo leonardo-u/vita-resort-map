@@ -185,18 +185,18 @@ $('piu').onclick = () => zoom(1); $('meno').onclick = () => zoom(-1); $('intera'
 
 // ---- percorso ----
 const metri = m => m < 1000 ? `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
-const minuti = m => `${Math.max(1, Math.round(m / 75))} min a piedi`;
+const minuti = sec => `${Math.max(1, Math.round(sec / 60))} min a piedi`;
 function aggiorna() {
   via = null;
   const p = s.luogo && trova(s.luogo);
   if (p && s.pos && Nav.dist(s.pos, CENTRO) <= 2000) {
-    if (!s.piano || s.piano.id !== p.id || Nav.dist(s.piano.dest, xy(p)) > 0) s.piano = { id: p.id, ...rete.verso(xy(p)) };
+    if (!s.piano || s.piano.id !== p.id || Nav.dist(s.piano.dest, xy(p)) > 0) s.piano = { id: p.id, ...rete.verso(xy(p), p.ingressi) };
     via = rete.percorso(s.pos, s.piano, s.manuale ? null : s.prec ?? 10, Date.now(), s.moto && Date.now() - s.moto.t < 4000 ? s.moto.h : null);
   }
   disegnaPosizione();
   mappa.getSource('rotta')?.setData(via ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.naviga && via.agganciato ? cammino() : via.linea } } : vuota);
   if (p) {
-    $('lDist').textContent = $('nDist').textContent = via ? `${metri(via.metri)}, ${minuti(via.metri)}` : 'In attesa della tua posizione';
+    $('lDist').textContent = $('nDist').textContent = via ? `${metri(via.metri)}, ${minuti(via.secondi)}${via.gradini ? ', con gradini' : ''}` : 'In attesa della tua posizione';
     if (s.naviga) istruzioni(p);
   } else if (s.aperta && Date.now() - ultimaLista > 5000) lista();
 }
@@ -204,9 +204,10 @@ function aggiorna() {
 const cammino = () => (via.agganciato || (via.fuori > 0 && via.fuori < 15)) && via.linea.length > 2 ? via.linea.slice(1) : via.linea;
 function istruzioni(p) {
   if (!via) { $('g1').textContent = 'Cerco la tua posizione'; $('g2').textContent = p.nome; return; }
-  if (Nav.dist(s.pos, xy(p)) < (p.circa ? 25 : 15)) {
+  const manca = Math.min(...s.piano.mete.map(m => Nav.dist(s.pos, m)));
+  if (manca < (p.circa ? 25 : 15)) {
     if (!s.arrivato) { s.arrivato = true; navigator.vibrate?.([200, 100, 200]); Voce.arrivo(); }
-  } else if (Nav.dist(s.pos, xy(p)) > 35) s.arrivato = false;
+  } else if (manca > 35) s.arrivato = false;
   const t = Nav.svolta(cammino()), h = verso();
   if (!s.arrivato) Voce.passo({ pos: s.pos, metri: via.metri, svolta: !via.agganciato && via.fuori > 20 ? null : t, ferma: s.manuale });
   let a;
@@ -219,7 +220,7 @@ function istruzioni(p) {
     a = t.metri < 12 ? g[0].toUpperCase() + g.slice(1) : `Tra ${metri(t.metri)} ${g}`;
   }
   if ($('g1').textContent !== a) $('g1').textContent = a;
-  $('g2').textContent = `${p.nome}, ${metri(via.metri)}`;
+  $('g2').textContent = `${p.nome}${via.ingresso ? ` (${via.ingresso})` : ''}, ${metri(via.metri)}`;
   freccia();
 }
 // La freccia indica dove camminare rispetto a dove guarda il telefono (senza bussola: rispetto alla mappa).
