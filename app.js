@@ -17,7 +17,7 @@ const leggi = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v;
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 // un punto salvato male non deve bloccare la mappa
 let miei = leggi('miei', []).filter(p => Number.isFinite(p?.lon) && Number.isFinite(p?.lat)), correzioni = leggi('correzioni', {});
-const luoghi = () => [...miei, ...DATI.luoghi.map(p => ({ ...p, ...correzioni[p.id] }))];
+const luoghi = () => [...miei, ...DATI.luoghi.map(p => ({ ...p, ...(correzioni[p.id]?.lat ? { ingressi: null } : {}), ...correzioni[p.id] }))];
 const trova = id => luoghi().find(p => p.id === id);
 const xy = p => [p.lon, p.lat];
 
@@ -245,7 +245,7 @@ function lista() {
   ultimaLista = Date.now();
   const q = pulito($('cerca').value.trim());
   if (!s.aperta) return;
-  const v = luoghi().filter(p => (!s.cat || p.cat === s.cat) && pulito(`${p.nome} ${CAT[p.cat][0]} ${p.nota || ''}`).includes(q))
+  const v = luoghi().filter(p => (!s.cat || p.cat === s.cat) && pulito(`${p.nome} ${(p.altri || []).join(' ')} ${CAT[p.cat][0]} ${p.nota || ''}`).includes(q))
     .map(p => ({ p, m: s.pos ? Nav.dist(s.pos, xy(p)) : null })).sort((a, b) => a.m - b.m);
   $('lista').replaceChildren(...v.map(({ p, m }) => {
     const b = document.createElement('button'), t = document.createElement('span'), n = document.createElement('b'), o = document.createElement('small');
@@ -253,7 +253,13 @@ function lista() {
     if (m != null && m < 5000) { const d = document.createElement('span'); d.className = 'm'; d.textContent = metri(m); b.append(d); }
     b.onclick = () => apri(p.id); return b;
   }));
-  if (!v.length) $('lista').textContent = 'Nessun luogo trovato. Con il pulsante + puoi salvare il punto in cui sei.';
+  // luoghi di cui si conosce il nome ma non il posto: compaiono solo cercandoli
+  const persi = q.length > 2 ? DATI.ignoti.filter(p => pulito(`${p.nome} ${p.nota}`).includes(q)) : [];
+  $('lista').append(...persi.map(p => {
+    const d = document.createElement('p'), n = document.createElement('b'); d.className = 'ignoto'; n.textContent = p.nome;
+    d.append(n, `${p.nota ? ` ${p.nota}.` : ''} Posizione non nota: se lo trovi, salvalo con il pulsante +.`); return d;
+  }));
+  if (!v.length && !persi.length) $('lista').textContent = 'Nessun luogo trovato. Con il pulsante + puoi salvare il punto in cui sei.';
 }
 function categorie() {
   $('cat').replaceChildren(...[['', 'Tutti'], ...Object.entries(CAT).filter(([k]) => k !== 'miei' || miei.length).map(([k, v]) => [k, v[0]])].map(([k, n]) => {
@@ -307,7 +313,7 @@ function apri(id) {
   $('lNome').textContent = $('nNome').textContent = p.nome;
   $('lOrari').textContent = p.orari ? `Orari: ${p.orari}${p.fonte ? ` (${p.fonte}, da verificare)` : ''}` : 'Orari non disponibili';
   if (p.cat === 'miei') $('lOrari').textContent = p.orari;
-  $('lNota').textContent = p.cat === 'miei' ? 'Lo vedi solo tu, su questo telefono.' : p.nota || ''; $('lCirca').hidden = !p.circa;
+  $('lNota').textContent = p.cat === 'miei' ? 'Lo vedi solo tu, su questo telefono.' : [p.nota, p.altri && `Chiamato anche: ${p.altri.join(', ')}.`].filter(Boolean).join(p.nota?.endsWith('.') ? ' ' : '. '); $('lCirca').hidden = !p.circa;
   mostra('luogo'); filtraPin(); aggiorna(); segui(false);
   const b = new maplibregl.LngLatBounds(xy(p), xy(p)); if (via) via.linea.forEach(c => b.extend(c));
   mappa.fitBounds(b, { padding: { top: 70, left: 50, right: 70, bottom: $('foglio').offsetHeight + 40 }, maxZoom: 18, bearing: 0, duration: 500 });

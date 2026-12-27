@@ -13,6 +13,7 @@ Non usarla in caso di emergenza: rivolgiti alla reception o al personale.
 ## Fonti
 
 - Dati della mappa: © [OpenStreetMap](https://www.openstreetmap.org/copyright), licenza ODbL. Alcune stradine e posizioni sono approssimative.
+- Nomi, orari e note: siti pubblici di Pickalbatros e Veratour e OpenStreetMap, da verificare sul posto.
 - Motore della mappa: [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js), licenza BSD-3-Clause.
 
 Dopo ogni modifica va cambiato `VER` in `sw.js`, altrimenti i telefoni continuano a usare la versione salvata.
