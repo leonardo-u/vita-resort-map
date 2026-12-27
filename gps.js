@@ -18,7 +18,8 @@
       const z = [pos[0] * KX, pos[1] * KY], sp = Math.max(3, prec || 10) / 1.5; // prec è un raggio: 1,5 lo riporta al singolo asse
       const esce = () => ({ pos: [st.x[0] / KX, st.x[1] / KY], prec });
       const v = vel != null && vel >= 0 && vel < 4 ? (vel < 0.3 ? [0, 0] : dir != null && !Number.isNaN(dir) ? [vel * Math.sin(dir * Math.PI / 180), vel * Math.cos(dir * Math.PI / 180)] : null) : null;
-      if (!st || t - st.t > 15000) { da(z, sp, v || [0, 0], t, prec); return esce(); }
+      // anche se l'orologio del telefono è stato rimesso indietro si riparte da capo
+      if (!st || t - st.t > 15000 || t - st.t < -5000) { da(z, sp, v || [0, 0], t, prec); return esce(); }
       const dt = (t - st.t) / 1000;
       if (dt <= 0) return null;
       // letture molto peggiori delle ultime (antenne telefoniche, Wi-Fi): si aspetta che torni il GPS
@@ -31,7 +32,8 @@
       const q = 0.35; // quanto può cambiare il passo (m/s²)²
       st.x = [st.x[0] + st.v[0] * dt, st.x[1] + st.v[1] * dt]; st.t = t; st.prec = prec;
       let P = [a + 2 * b * dt + c * dt * dt + q * dt ** 3 / 3, b + c * dt + q * dt * dt / 2, c + q * dt], Q = P;
-      if (v) { P = misura(0, P, v[0], 0.16, true); Q = misura(1, Q, v[1], 0.16, true); }
+      // alcuni telefoni danno velocità 0 anche camminando: lo zero esatto pesa poco e, se la posizione lo smentisce, non conta
+      if (v && salto < Math.max(6, prec * 0.8)) { const r = vel === 0 ? 4 : 0.16; P = misura(0, P, v[0], r, true); Q = misura(1, Q, v[1], r, true); }
       P = misura(0, P, z[0], sp * sp); misura(1, Q, z[1], sp * sp);
       st.P = P;
       return esce();
