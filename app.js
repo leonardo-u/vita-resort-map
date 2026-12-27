@@ -196,9 +196,10 @@ const cammino = () => via.fuori > 0 && via.fuori < 15 && via.linea.length > 3 ? 
 function istruzioni(p) {
   if (!via) { $('g1').textContent = 'Cerco la tua posizione'; $('g2').textContent = p.nome; return; }
   if (Nav.dist(s.pos, xy(p)) < (p.circa ? 25 : 15)) {
-    if (!s.arrivato) { s.arrivato = true; navigator.vibrate?.([200, 100, 200]); }
+    if (!s.arrivato) { s.arrivato = true; navigator.vibrate?.([200, 100, 200]); Voce.arrivo(); }
   } else if (Nav.dist(s.pos, xy(p)) > 35) s.arrivato = false;
   const t = Nav.svolta(cammino()), h = verso();
+  if (!s.arrivato) Voce.passo({ pos: s.pos, metri: via.metri, svolta: via.fuori > 20 ? null : t, ferma: s.manuale });
   let a;
   if (s.arrivato) a = 'Sei arrivato';
   else if (via.fuori > 20) a = `Raggiungi il vialetto a ${metri(via.fuori)}`;
@@ -307,8 +308,14 @@ let veglia = null;
 async function sveglio() { try { if (s.naviga && !document.hidden) veglia = await navigator.wakeLock?.request('screen'); } catch { /* non supportato */ } }
 document.addEventListener('visibilitychange', sveglio);
 
-$('vai').onclick = () => { avviaGps(); avviaBussola(); s.naviga = true; mostra('naviga'); filtraPin(); aggiorna(); istruzioni(trova(s.luogo)); segui(true); sveglio(); };
-$('fine').onclick = () => { veglia?.release(); veglia = null; mappa.easeTo({ bearing: 0 }); chiudi(); };
+$('vai').onclick = () => { avviaGps(); avviaBussola(); s.naviga = true; mostra('naviga'); Voce.parti(trova(s.luogo).nome); filtraPin(); aggiorna(); istruzioni(trova(s.luogo)); segui(true); sveglio(); };
+// Da fermi il GPS può non mandare aggiornamenti: un controllo periodico permette comunque le battute.
+setInterval(() => { if (s.naviga && via && !s.scelgo) istruzioni(trova(s.luogo)); }, 5000);
+Voce.alCambio(t => { $('nFrase').textContent = t; });
+function voce(si) { Voce.accendi(si); $('voce').setAttribute('aria-pressed', si); $('voce').setAttribute('aria-label', 'Voce guida'); }
+$('voce').hidden = !Voce.disponibile; voce(leggi('voce', true));
+$('voce').onclick = () => { const si = $('voce').getAttribute('aria-pressed') !== 'true'; scrivi('voce', si); voce(si); if (si) Voce.parla('Rieccomi!', true); };
+$('fine').onclick = () => { Voce.ferma(); veglia?.release(); veglia = null; mappa.easeTo({ bearing: 0 }); chiudi(); };
 $('indietro').onclick = chiudi;
 $('cerca').oninput = lista;
 $('panino').onclick = () => menu(true);
@@ -364,4 +371,12 @@ $('modifica').onsubmit = e => {
 
 new ResizeObserver(() => document.body.style.setProperty('--h', $('foglio').offsetHeight + 'px')).observe($('foglio'));
 mostra(null); disegnaPin(); categorie(); avviaGps();
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && isSecureContext) {
+  // Versione nuova scaricata: ricarica da sola, ma mai mentre si sta usando un pannello o la guida.
+  const aggiornamento = !!navigator.serviceWorker.controller;
+  let fatto = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (aggiornamento && !fatto && !s.naviga && !s.pannello && !s.aperta) { fatto = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

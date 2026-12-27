@@ -15,6 +15,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 #mappa{position:absolute;inset:0;z-index:0;isolation:isolate}
 #guida{position:absolute;z-index:3;left:0;right:0;top:0;background:var(--blu);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;gap:14px;align-items:center}
 #guida svg{width:56px;height:56px;flex:none;transition:transform .25s}
+#guida>div{flex:1;min-width:0}#voce{flex:none;width:50px;height:50px;padding:0;border-radius:50%;background:#ffffff26;color:#fff;display:grid;place-items:center}#guida #voce svg{width:26px;height:26px}#voce[aria-pressed=true] .off,#voce[aria-pressed=false] .on{display:none}
+#nFrase{font-style:italic;color:var(--soft)}#nFrase:empty{display:none}
 #g1{font-size:22px;font-weight:700;line-height:1.2}#g2{opacity:.9}
 #tondi{position:absolute;z-index:2;right:12px;bottom:calc(var(--h,200px) + 14px);display:grid;gap:10px}
 #tondi button{width:54px;height:54px;padding:0;border-radius:50%;background:#fff;box-shadow:0 2px 8px #0004;display:grid;place-items:center}
@@ -61,7 +63,7 @@ button,.pin{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #menu{overflow-y:auto}#lista{overflow:visible;flex:none}#menu header{position:sticky;top:0;z-index:1}#tondi,#zoom{grid-auto-flow:column}#zoom button+button{border-top:0;border-left:1px solid var(--riga)}}
 </style></head><body>
 <div id="mappa"></div>
-<section id="guida" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 40 40 24 32 8 40Z" fill="#fff"/></svg><div><div id="g1" aria-live="polite"></div><div id="g2"></div></div></section>
+<section id="guida" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 40 40 24 32 8 40Z" fill="#fff"/></svg><div><div id="g1" aria-live="polite"></div><div id="g2"></div></div><button id="voce" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/><path class="off" d="m17 9 5 6M22 9l-5 6"/></svg></button></section>
 <div id="alto"><button id="panino" aria-label="Apri il menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button id="filtro" hidden></button></div>
 <div id="zoom"><button id="piu" aria-label="Ingrandisci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="meno" aria-label="Rimpicciolisci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><button id="intera" aria-label="Torna alla vista di tutto il resort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
 <div id="velo" hidden></div>
@@ -82,8 +84,8 @@ button,.pin{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <label id="mQuiRiga" style="display:flex;gap:10px;align-items:center;min-height:48px"><input id="mQui" type="checkbox" style="width:22px;height:22px">Sono sul posto: usa la mia posizione</label>
 <p id="mPrivato" class="dim">Lo vedi solo tu: resta salvato su questo telefono.</p>
 <div class="azioni"><button class="primo">Salva</button><button type="button" id="mSposta">Sposta sulla mappa</button><button type="button" id="mElimina">Elimina</button><button type="button" id="mAnnulla">Annulla</button></div></form>
-<div id="naviga" hidden><h2 id="nNome"></h2><p id="nDist"></p><div class="azioni"><button id="fine">Termina</button></div></div>
+<div id="naviga" hidden><h2 id="nNome"></h2><p id="nDist"></p><p id="nFrase"></p><div class="azioni"><button id="fine">Termina</button></div></div>
 </main>
 <style>.campo{display:block;width:100%;height:48px;border:1px solid #9db0b7;border-radius:12px;padding:0 12px;margin:4px 0 10px}</style>
-<script src="maplibre-gl.js"></script><script src="dati.js"></script><script src="nav.js"></script><script src="app.js"></script>
+<script src="maplibre-gl.js"></script><script src="dati.js"></script><script src="nav.js"></script><script src="voce.js"></script><script src="app.js"></script>
 </body></html>

@@ -76,7 +76,7 @@
     for (let i = 1; i < s.length - 1; i++) {
       m += dist(s[i - 1], s[i]);
       const angolo = giro(rotta(s[i - 1], s[i]), rotta(s[i], s[i + 1]));
-      if (Math.abs(angolo) > 35 && m > 4) return { angolo, metri: m };
+      if (Math.abs(angolo) > 35 && m > 4) return { angolo, metri: m, punto: s[i] };
     }
     return null;
   }
