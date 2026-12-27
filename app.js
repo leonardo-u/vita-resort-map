@@ -44,12 +44,12 @@ const mappa = new maplibregl.Map({
       strato('campo', 'fill', 'campo', { 'fill-color': '#9cc48b' }),
       strato('statale', 'line', 'statale', { 'line-color': '#c9b48a', 'line-width': largo(4, 40) }, tondo),
       // bordo più scuro sotto, bianco sopra: i vialetti si leggono anche da lontano
-      strato('bordo1', 'line', 'stradina', { 'line-color': '#c2a878', 'line-width': largo(2.2, 13) }, tondo),
-      strato('bordo2', 'line', 'vialetto', { 'line-color': '#c2a878', 'line-width': largo(2.8, 17) }, tondo),
-      strato('bordo3', 'line', 'strada', { 'line-color': '#c2a878', 'line-width': largo(4.5, 38) }, tondo),
-      strato('stradina', 'line', 'stradina', { 'line-color': '#fff', 'line-width': largo(1.1, 10) }, tondo),
-      strato('vialetto', 'line', 'vialetto', { 'line-color': '#fff', 'line-width': largo(1.5, 14) }, tondo),
-      strato('strada', 'line', 'strada', { 'line-color': '#fff', 'line-width': largo(3, 34) }, tondo),
+      strato('bordo1', 'line', 'stradina', { 'line-color': '#c2a878', 'line-width': largo(2.8, 34) }, tondo),
+      strato('bordo2', 'line', 'vialetto', { 'line-color': '#c2a878', 'line-width': largo(3.5, 43) }, tondo),
+      strato('bordo3', 'line', 'strada', { 'line-color': '#c2a878', 'line-width': largo(5, 60) }, tondo),
+      strato('stradina', 'line', 'stradina', { 'line-color': '#fff', 'line-width': largo(1.6, 26) }, tondo),
+      strato('vialetto', 'line', 'vialetto', { 'line-color': '#fff', 'line-width': largo(2.2, 34) }, tondo),
+      strato('strada', 'line', 'strada', { 'line-color': '#fff', 'line-width': largo(3.5, 50) }, tondo),
       strato('edificio', 'fill', 'edificio', { 'fill-color': '#d6b98f', 'fill-outline-color': '#ab8a5c' }),
       strato('piscina', 'fill', 'piscina', { 'fill-color': '#3fb4d8' }),
       strato('pontile', 'fill', 'pontile', { 'fill-color': '#a5815a' }),
@@ -93,6 +93,7 @@ function filtraPin() {
 }
 
 // ---- posizione ----
+let via = null; // percorso attuale
 const ioEl = document.createElement('div'); ioEl.className = 'io';
 const io = new maplibregl.Marker({ element: ioEl, rotationAlignment: 'map' });
 function cerchio([x, y], r) {
@@ -100,15 +101,16 @@ function cerchio([x, y], r) {
   for (let i = 0; i <= 40; i++) a.push([x + Math.cos(i * Math.PI / 20) * r / 100700, y + Math.sin(i * Math.PI / 20) * r / 110800]);
   return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [a] } };
 }
+// Durante la guida il pallino sta sul vialetto che si sta seguendo; se ci si allontana davvero torna alla posizione del GPS.
+const dove = () => s.naviga && !s.scelgo && via?.agganciato ? via.linea[1] : s.pos;
 function disegnaPosizione() {
   if (!s.pos) return;
-  io.setLngLat(s.pos).addTo(mappa);
+  io.setLngLat(dove()).addTo(mappa); // l'alone resta sulla posizione vera del GPS
   mappa.getSource('cerchio')?.setData(s.prec > 4 ? cerchio(s.pos, s.prec) : vuota);
 }
 let primo = true;
 function posizione(p, prec) {
   s.pos = p; s.prec = prec;
-  disegnaPosizione();
   const lontano = Nav.dist(p, CENTRO) > 2000;
   if (lontano && !s.manuale) avvisa('Il GPS ti vede fuori dal resort: la guida parte quando sei qui.', true);
   else if (!s.manuale && prec > 40) avvisa(`Segnale GPS debole: posizione precisa a circa ${Math.round(prec)} m. All'aperto migliora.`, true);
@@ -156,14 +158,14 @@ let inq = 0;
 function inquadra(subito) {
   if (!s.segui || !s.pos || (!subito && Date.now() - inq < 400)) return;
   inq = Date.now();
-  mappa.easeTo({ center: s.pos, zoom: subito ? Math.max(mappa.getZoom(), s.naviga ? 18.3 : 17.2) : mappa.getZoom(), bearing: s.naviga && verso() != null ? verso() : mappa.getBearing(), offset: [0, s.naviga ? 40 : -$('foglio').offsetHeight / 3], duration: 380 });
+  mappa.easeTo({ center: dove(), zoom: subito ? Math.max(mappa.getZoom(), s.naviga ? 18.3 : 17.2) : mappa.getZoom(), bearing: s.naviga && verso() != null ? verso() : mappa.getBearing(), offset: [0, s.naviga ? 40 : -$('foglio').offsetHeight / 3], duration: 380 });
 }
 
 function zoom(d) {
   inq = Date.now(); // non far interrompere lo zoom dall'inseguimento della posizione
   // con tocchi ravvicinati si somma allo zoom di arrivo, non a quello a metà animazione
   const z = Math.max(13.5, Math.min(20.5, Math.round(((s.zoomMeta ?? mappa.getZoom()) + d) * 2) / 2));
-  mappa.easeTo({ zoom: z, duration: 280, ...(s.segui && s.pos ? { center: s.pos, offset: [0, s.naviga ? 40 : -$('foglio').offsetHeight / 3] } : {}) });
+  mappa.easeTo({ zoom: z, duration: 280, ...(s.segui && s.pos ? { center: dove(), offset: [0, s.naviga ? 40 : -$('foglio').offsetHeight / 3] } : {}) });
   s.zoomMeta = z;
 }
 mappa.on('moveend', () => { s.zoomMeta = null; });
@@ -177,32 +179,32 @@ $('piu').onclick = () => zoom(1); $('meno').onclick = () => zoom(-1); $('intera'
 // ---- percorso ----
 const metri = m => m < 1000 ? `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
 const minuti = m => `${Math.max(1, Math.round(m / 75))} min a piedi`;
-let via = null;
 function aggiorna() {
   via = null;
   const p = s.luogo && trova(s.luogo);
   if (p && s.pos && Nav.dist(s.pos, CENTRO) <= 2000) {
     if (!s.piano || s.piano.id !== p.id || Nav.dist(s.piano.dest, xy(p)) > 0) s.piano = { id: p.id, ...rete.verso(xy(p)) };
-    via = rete.percorso(s.pos, s.piano);
+    via = rete.percorso(s.pos, s.piano, s.manuale ? null : s.prec ?? 10);
   }
-  mappa.getSource('rotta')?.setData(via ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: via.linea } } : vuota);
+  disegnaPosizione();
+  mappa.getSource('rotta')?.setData(via ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.naviga && via.agganciato ? cammino() : via.linea } } : vuota);
   if (p) {
     $('lDist').textContent = $('nDist').textContent = via ? `${metri(via.metri)}, ${minuti(via.metri)}` : 'In attesa della tua posizione';
     if (s.naviga) istruzioni(p);
   } else if (s.aperta && Date.now() - ultimaLista > 5000) lista();
 }
 // Pochi metri fuori dal vialetto sono errore del GPS: le indicazioni partono dal vialetto.
-const cammino = () => via.fuori > 0 && via.fuori < 15 && via.linea.length > 3 ? via.linea.slice(1) : via.linea;
+const cammino = () => (via.agganciato || (via.fuori > 0 && via.fuori < 15)) && via.linea.length > 2 ? via.linea.slice(1) : via.linea;
 function istruzioni(p) {
   if (!via) { $('g1').textContent = 'Cerco la tua posizione'; $('g2').textContent = p.nome; return; }
   if (Nav.dist(s.pos, xy(p)) < (p.circa ? 25 : 15)) {
     if (!s.arrivato) { s.arrivato = true; navigator.vibrate?.([200, 100, 200]); Voce.arrivo(); }
   } else if (Nav.dist(s.pos, xy(p)) > 35) s.arrivato = false;
   const t = Nav.svolta(cammino()), h = verso();
-  if (!s.arrivato) Voce.passo({ pos: s.pos, metri: via.metri, svolta: via.fuori > 20 ? null : t, ferma: s.manuale });
+  if (!s.arrivato) Voce.passo({ pos: s.pos, metri: via.metri, svolta: !via.agganciato && via.fuori > 20 ? null : t, ferma: s.manuale });
   let a;
   if (s.arrivato) a = 'Sei arrivato';
-  else if (via.fuori > 20) a = `Raggiungi il vialetto a ${metri(via.fuori)}`;
+  else if (!via.agganciato && via.fuori > 20) a = `Raggiungi il vialetto a ${metri(via.fuori)}`;
   else if (h != null && Math.abs(Nav.giro(h, Nav.direzione(cammino()))) > 120) a = 'Girati e torna indietro';
   else if (!t) a = `Dritto per ${metri(via.metri)}`;
   else {

@@ -37,7 +37,8 @@
       return { dest, fine, D, succ };
     }
 
-    function percorso(p, piano) {
+    // Percorso calcolato da zero a partire dal vialetto più vicino.
+    function nuovo(p, piano) {
       const tutti = aggancia(p), min = Math.min(...tutti.map(x => x.d));
       let ok = null;
       for (const x of tutti) {
@@ -50,10 +51,48 @@
       for (let n = ok.n; n >= 0; n = piano.succ[n]) linea.push(nodi[n]);
       linea.push(piano.fine.q);
       const pulita = linea.filter((q, i) => !i || dist(q, linea[i - 1]) > 0.3);
+      const m = [0];
+      for (let i = 1; i < pulita.length; i++) m.push(m[i - 1] + dist(pulita[i - 1], pulita[i]));
+      return { linea: pulita, m, qui: 0 };
+    }
+    // Punto del percorso t più vicino a p, cercato solo attorno a dove si era: così non salta su un tratto successivo che passa vicino.
+    function lungo(p, t) {
+      let ok = { q: t.linea[0], d: dist(p, t.linea[0]), i: 1, m: 0 };
+      if (t.qui > 0) ok.d = Infinity;
+      for (let i = 1; i < t.linea.length; i++) {
+        if (t.m[i] < t.qui - 25 || t.m[i - 1] > t.qui + 40) continue;
+        const x = proietta(p, t.linea[i - 1], t.linea[i]);
+        if (x.d < ok.d) ok = { ...x, i, m: t.m[i - 1] + dist(t.linea[i - 1], x.q) };
+      }
+      return ok;
+    }
+    // Quanto ci si può scostare dal percorso prima di essere considerati fuori: dipende dalla precisione del GPS.
+    const fascia = prec => Math.max(15, Math.min(25, 10 + (prec || 0)));
+
+    // Tiene il percorso già scelto finché ci si resta vicino; lo rifà se si sta fuori fascia per qualche secondo
+    // o se da un po' ce n'è uno nettamente più corto. prec = null: posizione indicata a mano, si ricalcola sempre.
+    function percorso(p, piano, prec = null, ora = Date.now()) {
+      const f = fascia(prec);
+      let t = piano.traccia;
+      if (prec == null || !t) t = null;
+      else {
+        const x = lungo(p, t), lontano = x.d > f;
+        t.fuoriDa = lontano ? t.fuoriDa ?? ora : null;
+        const n = nuovo(p, piano), restano = t.m[t.m.length - 1] - x.m;
+        const corto = !lontano && n.m[n.m.length - 1] + 40 < restano;
+        t.cortoDa = corto ? t.cortoDa ?? ora : null;
+        if ((lontano && ora - t.fuoriDa >= 4000) || (corto && ora - t.cortoDa >= 8000)) t = n;
+      }
+      t = piano.traccia = t || nuovo(p, piano);
+      const x = lungo(p, t), resto = t.m[t.m.length - 1] - x.m;
+      if (x.d <= f) t.qui = x.m;
       // Ultimo tratto, oltre la fine del vialetto: si va diritti alla meta senza tornare indietro.
-      const diretta = dist(p, piano.dest);
-      if (diretta <= piano.fine.d + 8 || (diretta < 25 && diretta < ok.x.d + ok.l + piano.fine.d)) return { linea: [p, piano.dest], metri: diretta, fuori: 0 };
-      return { linea: [p, ...pulita, piano.dest], metri: ok.x.d + ok.l + piano.fine.d, fuori: ok.x.d };
+      const diretta = dist(p, piano.dest), metri = x.d + resto + piano.fine.d;
+      if (diretta <= piano.fine.d + (piano.diritti ? 25 : 8) || (diretta < 25 && diretta < metri)) { piano.diritti = true; return { linea: [p, piano.dest], metri: diretta, fuori: 0, agganciato: false }; }
+      piano.diritti = false;
+      const agganciato = prec != null && x.d <= f;
+      const linea = [p, x.q, ...t.linea.slice(x.i), piano.dest].filter((q, i, l) => i < 2 || dist(q, l[i - 1]) > 0.3);
+      return { linea, metri: agganciato ? metri - x.d : metri, fuori: x.d, agganciato };
     }
     return { verso, percorso };
   }
