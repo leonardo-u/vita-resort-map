@@ -26,6 +26,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 #zoom{position:absolute;z-index:2;right:12px;top:calc(12px + env(safe-area-inset-top));display:grid;background:#fff;border-radius:14px;box-shadow:0 2px 8px #0004;overflow:hidden}
 #zoom button{width:50px;height:48px;padding:0;border-radius:0;background:none;display:grid;place-items:center}#zoom button+button{border-top:1px solid var(--riga)}#zoom button:active{background:#e8eff1}#zoom svg{width:24px;height:24px}#zoom button:focus-visible{outline-offset:-3px}
 .guida #salva{display:none}.guida #zoom{top:calc(112px + env(safe-area-inset-top))}.scrive #zoom{display:none}
+#note{flex:none;margin:0 -16px;padding:0 16px env(safe-area-inset-bottom);border-top:1px solid var(--riga);background:#f3f7f8;font-size:14px;max-height:55%;overflow-y:auto}#note[open]{position:absolute;left:0;right:0;bottom:0;margin:0;max-height:85%;box-shadow:0 -4px 14px #0003;z-index:2}#note summary{min-height:48px;font-size:16px;display:flex;align-items:center;cursor:pointer;font-weight:600}#note summary::after{content:"›";margin-left:auto;font-size:24px;line-height:1}#note[open] summary::after{content:"Chiudi";font-size:14px;text-decoration:underline}#note p{margin:0 0 10px}
 #velo{position:absolute;inset:0;z-index:5;background:#0b2a3880}
 #menu{position:absolute;z-index:6;left:0;top:0;bottom:0;width:min(350px,88vw);background:#fff;box-shadow:2px 0 14px #0004;display:flex;flex-direction:column;padding:0 16px}
 #menu header{background:var(--blu);color:#fff;margin:0 -16px 14px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;font-size:19px}
@@ -60,7 +61,7 @@ button,.pin{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 /* tastiera aperta o telefono in orizzontale: poco spazio in altezza */
 @media(max-height:480px){#foglio{max-height:100%;padding-top:10px}#mPrivato{display:none}h2{font-size:19px}.campo{height:44px;margin:2px 0 6px}
 #modifica .azioni{position:sticky;bottom:0;background:#fff;padding-top:6px;margin-top:0;flex-wrap:nowrap}#modifica .azioni button{flex:1;min-height:46px;font-size:15px;padding:0 6px;line-height:1.1}
-#menu{overflow-y:auto}#lista{overflow:visible;flex:none}#menu header{position:sticky;top:0;z-index:1}#tondi,#zoom{grid-auto-flow:column}#zoom button+button{border-top:0;border-left:1px solid var(--riga)}}
+#menu{overflow-y:auto}#lista{overflow:visible;flex:none}#note[open]{position:static;margin:0 -16px;max-height:none;box-shadow:none}#menu header{position:sticky;top:0;z-index:1}#tondi,#zoom{grid-auto-flow:column}#zoom button+button{border-top:0;border-left:1px solid var(--riga)}}
 </style></head><body>
 <div id="mappa"></div>
 <section id="guida" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 40 40 24 32 8 40Z" fill="#fff"/></svg><div><div id="g1" aria-live="polite"></div><div id="g2"></div></div><button id="voce" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/><path class="off" d="m17 9 5 6M22 9l-5 6"/></svg></button></section>
@@ -71,7 +72,8 @@ button,.pin{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <header><strong>Mappa del resort</strong><button id="chiudiMenu" aria-label="Chiudi il menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
 <div id="strumenti"><button id="aMano">Indica dove sono</button><button id="salvaMenu">Aggiungi un mio punto</button></div>
 <input id="cerca" type="search" placeholder="Dove vuoi andare?" aria-label="Dove vuoi andare?" autocomplete="off">
-<div id="cat"></div><div id="lista"></div></nav>
+<div id="cat"></div><div id="lista"></div>
+<details id="note"><summary>Informazioni sull'app</summary><p><strong>Progetto amatoriale, non ufficiale.</strong> Questa mappa è fatta per passione e non è collegata al resort, a Pickalbatros o a Veratour.</p><p>Posizioni, percorsi e orari possono essere sbagliati o non aggiornati. Usala a tuo rischio: chi l'ha realizzata non si assume responsabilità per errori, disagi o danni.</p><p>Guarda sempre dove cammini, segui la segnaletica e le indicazioni del personale. In caso di emergenza rivolgiti alla reception, non a questa mappa.</p><p>Dati della mappa: © OpenStreetMap. I punti che salvi restano solo sul tuo telefono.</p></details></nav>
 <div id="tondi">
 <button id="salva" aria-label="Aggiungi un mio punto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.5-7-11.5a7 7 0 0 1 14 0C19 14.5 12 21 12 21ZM12 7v5M9.5 9.5h5"/></svg></button>
 <button id="segui" aria-label="Centra sulla mia posizione" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="6"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button></div>

@@ -2,7 +2,15 @@
 
 Mappa interattiva a piedi del resort Portofino Vita / Villaggio a Marsa Alam: posizione GPS, ricerca dei luoghi e guida passo passo. Funziona anche offline dopo la prima apertura.
 
-Progetto personale, non ufficiale. Posizioni e orari possono contenere errori.
+## Avvertenza
+
+Progetto amatoriale, non ufficiale e senza scopo di lucro. Non è collegato al resort, a Pickalbatros o a Veratour, né approvato da loro; i nomi citati appartengono ai rispettivi proprietari.
+
+Posizioni, percorsi e orari possono essere sbagliati o non aggiornati. La mappa è fornita così com'è, senza alcuna garanzia, e si usa a proprio rischio: chi l'ha realizzata non si assume responsabilità per errori, disagi o danni derivanti dal suo uso.
+
+Non usarla in caso di emergenza: rivolgiti alla reception o al personale.
+
+## Fonti
 
 - Dati della mappa: © [OpenStreetMap](https://www.openstreetmap.org/copyright), licenza ODbL. Alcune stradine e posizioni sono approssimative.
 - Motore della mappa: [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js), licenza BSD-3-Clause.
