@@ -1,0 +1,327 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const CAT = {
+  ristoranti: ['Ristoranti', '#a8323e', 'M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 3c-3 2-3 8 0 9v9V3'],
+  bar: ['Bar', '#7a4a9e', 'M4 4h16l-8 9ZM12 13v7M8 20h8'],
+  piscine: ['Piscine', '#0a7fa8', 'M2 9c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 16c3-3 5 3 8 0s5 3 8 0 3 0 4 0'],
+  mare: ['Mare', '#0b4f6c', 'M12 3v18M12 4a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9'],
+  servizi: ['Servizi', '#4b5d66', 'M12 10v8M12 5v1'],
+  sport: ['Sport', '#2f7d3b', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3v18'],
+  navetta: ['Navetta', '#8a6400', 'M5 4h14v13H5ZM5 11h14M8 17v3M16 17v3'],
+  miei: ['I miei punti', '#c2255c', 'm12 3 3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1Z'],
+};
+const icona = c => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${CAT[c][2]}"/></svg>`;
+
+// ---- dati salvati sul telefono ----
+const leggi = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v; } catch { return v; } };
+const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+let miei = leggi('miei', []), correzioni = leggi('correzioni', {});
+const luoghi = () => [...miei, ...DATI.luoghi.map(p => ({ ...p, ...correzioni[p.id] }))];
+const trova = id => luoghi().find(p => p.id === id);
+const xy = p => [p.lon, p.lat];
+
+const rete = Nav.crea(DATI.nodi, DATI.archi);
+const s = { pos: null, prec: null, bussola: null, segui: false, manuale: false, scelgo: false, luogo: null, piano: null, naviga: false, arrivato: false, cat: '', aperta: false };
+const CENTRO = [34.7885, 25.2548];
+
+// ---- mappa ----
+const strato = (id, type, k, paint, extra) => ({ id, type, source: 'resort', filter: ['==', ['get', 'k'], k], paint, ...extra });
+const largo = (a, b) => ['interpolate', ['exponential', 2], ['zoom'], 15, a, 20, b];
+const tondo = { layout: { 'line-cap': 'round', 'line-join': 'round' } };
+const vuota = { type: 'FeatureCollection', features: [] };
+const mappa = new maplibregl.Map({
+  container: 'mappa', center: CENTRO, zoom: 15.4, minZoom: 13.5, maxZoom: 20.5, maxPitch: 0,
+  maxBounds: [[34.765, 25.235], [34.812, 25.275]], attributionControl: false,
+  style: {
+    version: 8, sources: {
+      resort: { type: 'geojson', data: DATI.mappa, tolerance: 0.1 },
+      rotta: { type: 'geojson', data: vuota }, cerchio: { type: 'geojson', data: vuota },
+    },
+    layers: [
+      { id: 'terra', type: 'background', paint: { 'background-color': '#efe3c8' } },
+      strato('mare', 'fill', 'mare', { 'fill-color': '#8fd0dd' }),
+      strato('campo', 'fill', 'campo', { 'fill-color': '#9cc48b' }),
+      strato('statale', 'line', 'statale', { 'line-color': '#c9b48a', 'line-width': largo(4, 40) }, tondo),
+      // bordo più scuro sotto, bianco sopra: i vialetti si leggono anche da lontano
+      strato('bordo1', 'line', 'stradina', { 'line-color': '#c2a878', 'line-width': largo(2.2, 13) }, tondo),
+      strato('bordo2', 'line', 'vialetto', { 'line-color': '#c2a878', 'line-width': largo(2.8, 17) }, tondo),
+      strato('bordo3', 'line', 'strada', { 'line-color': '#c2a878', 'line-width': largo(4.5, 38) }, tondo),
+      strato('stradina', 'line', 'stradina', { 'line-color': '#fff', 'line-width': largo(1.1, 10) }, tondo),
+      strato('vialetto', 'line', 'vialetto', { 'line-color': '#fff', 'line-width': largo(1.5, 14) }, tondo),
+      strato('strada', 'line', 'strada', { 'line-color': '#fff', 'line-width': largo(3, 34) }, tondo),
+      strato('edificio', 'fill', 'edificio', { 'fill-color': '#d6b98f', 'fill-outline-color': '#ab8a5c' }),
+      strato('piscina', 'fill', 'piscina', { 'fill-color': '#3fb4d8' }),
+      strato('pontile', 'fill', 'pontile', { 'fill-color': '#a5815a' }),
+      { id: 'cerchio', type: 'fill', source: 'cerchio', paint: { 'fill-color': '#1a73e8', 'fill-opacity': 0.14 } },
+      { id: 'rotta', type: 'line', source: 'rotta', paint: { 'line-color': '#d9480f', 'line-width': 7 }, ...tondo },
+    ],
+  },
+});
+mappa.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }), 'bottom-left');
+const zoomCambiato = () => $('mappa').classList.toggle('lontano', mappa.getZoom() < 17);
+mappa.on('zoom', zoomCambiato); zoomCambiato();
+mappa.on('load', () => { disegnaPosizione(); aggiorna(); });
+mappa.on('dragstart', () => { s.segui = false; $('segui').setAttribute('aria-pressed', false); });
+mappa.on('click', e => {
+  if (!s.scelgo) return;
+  s.scelto = true; s.pos = [e.lngLat.lng, e.lngLat.lat]; s.prec = 0;
+  disegnaPosizione(); testoScelta();
+});
+
+let pin = {};
+function disegnaPin() {
+  Object.values(pin).forEach(m => m.remove()); pin = {};
+  for (const p of luoghi()) {
+    const el = document.createElement('div'); el.className = 'pin'; el.style.setProperty('--c', CAT[p.cat][1]);
+    el.innerHTML = `<i>${icona(p.cat)}</i><span></span>`; el.lastChild.textContent = p.nome;
+    el.addEventListener('click', e => { if (s.scelgo || s.naviga) return; e.stopPropagation(); apri(p.id); });
+    pin[p.id] = new maplibregl.Marker({ element: el, anchor: 'top', offset: [0, -15] }).setLngLat(xy(p)).addTo(mappa);
+  }
+  filtraPin();
+}
+function filtraPin() {
+  for (const p of luoghi()) {
+    const c = pin[p.id].getElement().classList, meta = s.luogo === p.id;
+    c.toggle('meta', meta); c.toggle('via', !meta && (s.naviga || (!!s.cat && s.cat !== p.cat)));
+  }
+}
+
+// ---- posizione ----
+const ioEl = document.createElement('div'); ioEl.className = 'io';
+const io = new maplibregl.Marker({ element: ioEl, rotationAlignment: 'map' });
+function cerchio([x, y], r) {
+  const a = [];
+  for (let i = 0; i <= 40; i++) a.push([x + Math.cos(i * Math.PI / 20) * r / 100700, y + Math.sin(i * Math.PI / 20) * r / 110800]);
+  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [a] } };
+}
+function disegnaPosizione() {
+  if (!s.pos) return;
+  io.setLngLat(s.pos).addTo(mappa);
+  mappa.getSource('cerchio')?.setData(s.prec > 4 ? cerchio(s.pos, s.prec) : vuota);
+}
+let primo = true;
+function posizione(p, prec) {
+  s.pos = p; s.prec = prec;
+  disegnaPosizione();
+  const lontano = Nav.dist(p, CENTRO) > 2000;
+  if (lontano && !s.manuale) avvisa('Il GPS ti vede fuori dal resort: la guida parte quando sei qui.', true);
+  else if (!s.manuale && prec > 40) avvisa(`Segnale GPS debole: posizione precisa a circa ${Math.round(prec)} m. All'aperto migliora.`, true);
+  else if (!s.manuale) nascondiAvviso();
+  if (primo && !lontano && !s.naviga) { primo = false; segui(true); }
+  aggiorna(); inquadra();
+}
+let guarda = null;
+function avviaGps() {
+  if (guarda !== null) return;
+  if (!navigator.geolocation || !isSecureContext) return avvisa('Il GPS funziona solo aprendo la pagina da un indirizzo https.', true);
+  guarda = navigator.geolocation.watchPosition(g => {
+    if (s.manuale || s.scelgo) return;
+    if (g.coords.speed > 0.7 && g.coords.heading != null && !Number.isNaN(g.coords.heading)) { s.moto = { h: g.coords.heading, t: Date.now() }; orienta(); }
+    posizione([g.coords.longitude, g.coords.latitude], g.coords.accuracy);
+  }, e => {
+    if (s.manuale || s.scelgo) return;
+    if (e.code === 1) { navigator.geolocation.clearWatch(guarda); guarda = null; }
+    avvisa(e.code === 1 ? 'Permesso di posizione negato. Attivalo nelle impostazioni del browser per questo sito.' : 'Sto cercando il segnale GPS. Se sei al chiuso, esci all\'aperto.', true);
+  }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+}
+// Verso: camminando vale la direzione del GPS, da fermi la bussola.
+const verso = () => s.moto && Date.now() - s.moto.t < 4000 ? s.moto.h : s.bussola;
+function orienta() {
+  const h = verso(); ioEl.classList.toggle('dir', h != null);
+  if (h == null) return;
+  io.setRotation(h); freccia();
+}
+let ultimo = 0;
+function bussola(e) {
+  let h = e.webkitCompassHeading ?? (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+  if (h == null || Date.now() - ultimo < 150) return;
+  ultimo = Date.now(); h += e.webkitCompassHeading == null ? (screen.orientation?.angle || 0) : 0;
+  s.bussola = s.bussola == null ? h % 360 : (s.bussola + Nav.giro(s.bussola, h) * 0.35 + 360) % 360;
+  orienta(); inquadra();
+}
+let bussolaAttiva = false;
+async function avviaBussola() { // su iPhone il permesso va chiesto dopo un tocco
+  if (bussolaAttiva) return; bussolaAttiva = true;
+  try { if (window.DeviceOrientationEvent?.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') return; } catch { bussolaAttiva = false; return; }
+  addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', bussola);
+}
+function segui(si) { s.segui = si; $('segui').setAttribute('aria-pressed', si); if (si) inquadra(true); }
+let inq = 0;
+function inquadra(subito) {
+  if (!s.segui || !s.pos || (!subito && Date.now() - inq < 400)) return;
+  inq = Date.now();
+  mappa.easeTo({ center: s.pos, zoom: subito ? Math.max(mappa.getZoom(), s.naviga ? 18.3 : 17.2) : mappa.getZoom(), bearing: s.naviga && verso() != null ? verso() : mappa.getBearing(), offset: [0, s.naviga ? 40 : -$('foglio').offsetHeight / 3], duration: 380 });
+}
+
+// ---- percorso ----
+const metri = m => m < 1000 ? `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+const minuti = m => `${Math.max(1, Math.round(m / 75))} min a piedi`;
+let via = null;
+function aggiorna() {
+  via = null;
+  const p = s.luogo && trova(s.luogo);
+  if (p && s.pos && Nav.dist(s.pos, CENTRO) <= 2000) {
+    if (!s.piano || s.piano.id !== p.id || Nav.dist(s.piano.dest, xy(p)) > 0) s.piano = { id: p.id, ...rete.verso(xy(p)) };
+    via = rete.percorso(s.pos, s.piano);
+  }
+  mappa.getSource('rotta')?.setData(via ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: via.linea } } : vuota);
+  if (p) {
+    $('lDist').textContent = $('nDist').textContent = via ? `${metri(via.metri)}, ${minuti(via.metri)}` : 'In attesa della tua posizione';
+    if (s.naviga) istruzioni(p);
+  } else if (s.aperta && Date.now() - ultimaLista > 5000) lista();
+}
+// Pochi metri fuori dal vialetto sono errore del GPS: le indicazioni partono dal vialetto.
+const cammino = () => via.fuori > 0 && via.fuori < 15 && via.linea.length > 3 ? via.linea.slice(1) : via.linea;
+function istruzioni(p) {
+  if (!via) { $('g1').textContent = 'Cerco la tua posizione'; $('g2').textContent = p.nome; return; }
+  if (Nav.dist(s.pos, xy(p)) < (p.circa ? 25 : 15)) {
+    if (!s.arrivato) { s.arrivato = true; navigator.vibrate?.([200, 100, 200]); }
+  } else if (Nav.dist(s.pos, xy(p)) > 35) s.arrivato = false;
+  const t = Nav.svolta(cammino()), h = verso();
+  let a;
+  if (s.arrivato) a = 'Sei arrivato';
+  else if (via.fuori > 20) a = `Raggiungi il vialetto a ${metri(via.fuori)}`;
+  else if (h != null && Math.abs(Nav.giro(h, Nav.direzione(cammino()))) > 120) a = 'Girati e torna indietro';
+  else if (!t) a = `Dritto per ${metri(via.metri)}`;
+  else {
+    const g = Math.abs(t.angolo) > 150 ? 'torna indietro' : `gira a ${t.angolo > 0 ? 'destra' : 'sinistra'}`;
+    a = t.metri < 12 ? g[0].toUpperCase() + g.slice(1) : `Tra ${metri(t.metri)} ${g}`;
+  }
+  if ($('g1').textContent !== a) $('g1').textContent = a;
+  $('g2').textContent = `${p.nome}, ${metri(via.metri)}`;
+  freccia();
+}
+// La freccia indica dove camminare rispetto a dove guarda il telefono (senza bussola: rispetto alla mappa).
+function freccia() {
+  if (!s.naviga || !via) return;
+  $('guida').firstChild.style.transform = `rotate(${Nav.giro(0, Nav.direzione(cammino()) - (verso() ?? mappa.getBearing()))}deg)`;
+}
+
+// ---- pannelli ----
+function mostra(id) {
+  for (const x of ['scegli', 'luogo', 'modifica', 'naviga']) $(x).hidden = x !== id;
+  $('guida').hidden = id !== 'naviga';
+  document.body.classList.toggle('guida', id === 'naviga'); document.body.classList.toggle('scelta', id === 'scegli');
+  s.pannello = id; foglio();
+}
+const foglio = () => { $('foglio').hidden = !s.pannello && $('avviso').hidden; };
+const nascondiAvviso = () => { $('avviso').hidden = true; foglio(); };
+function avvisa(t, bottone) { $('avvisoTesto').textContent = t; $('manuale').hidden = !bottone; $('avviso').hidden = false; foglio(); }
+let ultimaLista = 0;
+const pulito = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function lista() {
+  ultimaLista = Date.now();
+  const q = pulito($('cerca').value.trim());
+  if (!s.aperta) return;
+  const v = luoghi().filter(p => (!s.cat || p.cat === s.cat) && pulito(`${p.nome} ${CAT[p.cat][0]} ${p.nota || ''}`).includes(q))
+    .map(p => ({ p, m: s.pos ? Nav.dist(s.pos, xy(p)) : null })).sort((a, b) => a.m - b.m);
+  $('lista').replaceChildren(...v.map(({ p, m }) => {
+    const b = document.createElement('button'), t = document.createElement('span'), n = document.createElement('b'), o = document.createElement('small');
+    n.textContent = p.nome; o.textContent = p.orari || CAT[p.cat][0]; t.append(n, o); b.append(t);
+    if (m != null && m < 5000) { const d = document.createElement('span'); d.className = 'm'; d.textContent = metri(m); b.append(d); }
+    b.onclick = () => apri(p.id); return b;
+  }));
+  if (!v.length) $('lista').textContent = 'Nessun luogo trovato. Con il pulsante + puoi salvare il punto in cui sei.';
+}
+function categorie() {
+  $('cat').replaceChildren(...[['', 'Tutti'], ...Object.entries(CAT).filter(([k]) => k !== 'miei' || miei.length).map(([k, v]) => [k, v[0]])].map(([k, n]) => {
+    const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', s.cat === k);
+    b.onclick = () => { s.cat = k; categorie(); lista(); filtraPin(); };
+    return b;
+  }));
+  $('filtro').hidden = !s.cat; if (s.cat) $('filtro').textContent = `${CAT[s.cat][0]} ✕`;
+}
+function menu(si) {
+  s.aperta = si; $('menu').hidden = $('velo').hidden = !si; $('panino').setAttribute('aria-expanded', si);
+  if (si) { categorie(); lista(); $('lista').scrollTop = 0; $('chiudiMenu').focus(); }
+}
+// ---- posizione indicata a mano ----
+function testoScelta() {
+  $('sTitolo').textContent = s.scelto ? 'Sei nel punto blu?' : 'Tocca la mappa dove ti trovi';
+  $('sTesto').textContent = s.scelto ? 'Se non è giusto, tocca un altro punto.' : 'Trascina o allarga la mappa per trovare il posto, poi toccalo.';
+  $('sFatto').hidden = !s.scelto;
+}
+function scegli() {
+  menu(false); nascondiAvviso(); segui(false); primo = false;
+  s.prima = { pos: s.pos, prec: s.prec, pannello: s.pannello }; s.scelgo = true; s.scelto = false;
+  testoScelta(); mostra('scegli');
+}
+function fineScelta(ok) {
+  s.scelgo = false;
+  if (ok) s.manuale = true;
+  else { s.pos = s.prima.pos; s.prec = s.prima.prec; if (s.pos) disegnaPosizione(); else io.remove(); }
+  mostra(s.prima.pannello); aggiorna();
+  if (s.naviga) segui(true);
+  else if (s.luogo) apri(s.luogo);
+}
+function apri(id) {
+  menu(false);
+  const p = trova(id); s.luogo = id; s.arrivato = false;
+  $('lNome').textContent = $('nNome').textContent = p.nome;
+  $('lOrari').textContent = p.orari ? `Orari: ${p.orari}${p.fonte ? ` (${p.fonte}, da verificare)` : ''}` : 'Orari non disponibili';
+  $('lNota').textContent = p.nota || ''; $('lCirca').hidden = !p.circa;
+  mostra('luogo'); filtraPin(); aggiorna(); segui(false);
+  const b = new maplibregl.LngLatBounds(xy(p), xy(p)); if (via) via.linea.forEach(c => b.extend(c));
+  mappa.fitBounds(b, { padding: { top: 70, left: 50, right: 70, bottom: $('foglio').offsetHeight + 40 }, maxZoom: 18, bearing: 0, duration: 500 });
+}
+function chiudi() { s.luogo = null; s.naviga = false; s.piano = null; mostra(null); categorie(); filtraPin(); aggiorna(); }
+
+let veglia = null;
+async function sveglio() { try { if (s.naviga && !document.hidden) veglia = await navigator.wakeLock?.request('screen'); } catch { /* non supportato */ } }
+document.addEventListener('visibilitychange', sveglio);
+
+$('vai').onclick = () => { avviaGps(); avviaBussola(); s.naviga = true; mostra('naviga'); filtraPin(); aggiorna(); istruzioni(trova(s.luogo)); segui(true); sveglio(); };
+$('fine').onclick = () => { veglia?.release(); veglia = null; mappa.easeTo({ bearing: 0 }); chiudi(); };
+$('indietro').onclick = chiudi;
+$('cerca').oninput = lista;
+$('panino').onclick = () => menu(true);
+$('chiudiMenu').onclick = $('velo').onclick = () => { menu(false); $('panino').focus(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && s.aperta) $('chiudiMenu').click(); });
+$('filtro').onclick = () => { s.cat = ''; categorie(); filtraPin(); };
+$('aMano').onclick = $('manuale').onclick = scegli;
+$('sFatto').onclick = () => fineScelta(true);
+$('sAnnulla').onclick = () => fineScelta(false);
+$('avvisoChiudi').onclick = nascondiAvviso;
+$('salvaMenu').onclick = () => { menu(false); $('salva').click(); };
+$('segui').onclick = () => { avviaBussola(); if (s.manuale) { s.manuale = false; s.pos = null; io.remove(); nascondiAvviso(); if (guarda !== null) { navigator.geolocation.clearWatch(guarda); guarda = null; } } avviaGps(); segui(true); };
+
+// ---- punti personali e correzioni ----
+let mod = null;
+function modifica(id) {
+  mod = id; const p = id && trova(id), mio = id && miei.some(m => m.id === id);
+  $('mTitolo').textContent = id ? 'Correggi questo luogo' : 'Salva dove sono';
+  $('mNome').value = p?.nome || ''; $('mNome').placeholder = id ? '' : 'Per esempio: la mia camera'; $('mOrari').value = p?.orari || '';
+  $('mQui').checked = false; $('mQuiRiga').style.display = id && s.pos ? 'flex' : 'none';
+  $('mElimina').hidden = !(mio || correzioni[id]); $('mElimina').textContent = mio ? 'Elimina' : 'Ripristina';
+  mostra('modifica'); $('mNome').focus();
+}
+$('salva').onclick = () => {
+  if (s.naviga) return;
+  if (!s.pos || Nav.dist(s.pos, CENTRO) > 2000) return avvisa('Per salvare un punto mi serve la tua posizione nel resort.', true);
+  modifica(null);
+};
+$('correggi').onclick = () => modifica(s.luogo);
+$('mAnnulla').onclick = () => mod ? apri(mod) : chiudi();
+$('mElimina').onclick = () => {
+  if (miei.some(m => m.id === mod)) { miei = miei.filter(m => m.id !== mod); scrivi('miei', miei); disegnaPin(); chiudi(); }
+  else { delete correzioni[mod]; scrivi('correzioni', correzioni); disegnaPin(); apri(mod); }
+};
+$('modifica').onsubmit = e => {
+  e.preventDefault();
+  const nome = $('mNome').value.trim(), orari = $('mOrari').value.trim(); if (!nome) return;
+  const qui = s.pos && (!mod || $('mQui').checked) ? { lon: s.pos[0], lat: s.pos[1], circa: false } : {};
+  let id = mod, ok;
+  const mio = miei.find(m => m.id === mod);
+  if (!mod) { id = 'mio-' + Date.now(); miei.unshift({ id, nome, orari, cat: 'miei', ...qui }); ok = scrivi('miei', miei); }
+  else if (mio) { Object.assign(mio, { nome, orari }, qui); ok = scrivi('miei', miei); }
+  else {
+    const p = trova(mod);
+    correzioni[mod] = { ...correzioni[mod], nome, ...(orari !== p.orari ? { orari, fonte: '' } : {}), ...qui }; ok = scrivi('correzioni', correzioni);
+  }
+  disegnaPin(); apri(id);
+  if (!ok) avvisa('Il browser non permette di salvare: il punto si perderà alla chiusura.', false);
+};
+
+new ResizeObserver(() => document.body.style.setProperty('--h', $('foglio').offsetHeight + 'px')).observe($('foglio'));
+mostra(null); disegnaPin(); categorie(); avviaGps();
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
