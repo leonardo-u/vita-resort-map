@@ -4,7 +4,7 @@ Mappa interattiva a piedi del resort Portofino Vita / Villaggio a Marsa Alam: po
 
 ## Avvertenza
 
-Progetto amatoriale, non ufficiale e senza scopo di lucro. Non è collegato al resort, a Pickalbatros o a Veratour, né approvato da loro; i nomi citati appartengono ai rispettivi proprietari.
+Progetto amatoriale e non ufficiale. Chi lo realizza non è legato in alcun modo al resort, a Pickalbatros o a Veratour, e non riceve soldi da nessuno per farlo: la mappa è gratuita e senza scopo di lucro. Il progetto non è approvato dalle aziende citate; i nomi citati appartengono ai rispettivi proprietari.
 
 Posizioni, percorsi e orari possono essere sbagliati o non aggiornati. La mappa è fornita così com'è, senza alcuna garanzia, e si usa a proprio rischio: chi l'ha realizzata non si assume responsabilità per errori, disagi o danni derivanti dal suo uso.
 
