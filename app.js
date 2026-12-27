@@ -122,13 +122,17 @@ function posizione(p, prec) {
   aggiorna(); inquadra();
 }
 let guarda = null;
+const filtro = Gps.crea();
 function avviaGps() {
   if (guarda !== null) return;
   if (!navigator.geolocation || !isSecureContext) return avvisa('Il GPS funziona solo aprendo la pagina da un indirizzo https.', true);
+  filtro.azzera();
   guarda = navigator.geolocation.watchPosition(g => {
     if (s.manuale || s.scelgo) return;
+    const c = g.coords, v = filtro.leggi([c.longitude, c.latitude], c.accuracy, g.timestamp, c.speed, c.heading);
+    if (!v) return;
     if (g.coords.speed > 0.7 && g.coords.heading != null && !Number.isNaN(g.coords.heading)) { s.moto = { h: g.coords.heading, t: Date.now() }; orienta(); }
-    posizione([g.coords.longitude, g.coords.latitude], g.coords.accuracy);
+    posizione(v.pos, v.prec);
   }, e => {
     if (s.manuale || s.scelgo) return;
     if (e.code === 1) { navigator.geolocation.clearWatch(guarda); guarda = null; }
