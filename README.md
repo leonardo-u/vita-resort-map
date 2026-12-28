@@ -13,6 +13,8 @@ Non usarla in caso di emergenza: rivolgiti alla reception o al personale.
 ## Fonti
 
 - Dati della mappa: © [OpenStreetMap](https://www.openstreetmap.org/copyright), licenza ODbL. Alcune stradine e posizioni sono approssimative.
+- Vialetti ed edifici: corretti confrontandoli con [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) (© Esri, Vantor, Earthstar Geographics e la comunità GIS) e con le versioni precedenti dell'archivio [Wayback](https://livingatlas.arcgis.com/wayback/), riprese fino al 2022. Le zone ricostruite dopo sono meno sicure.
+- Alcune stradine e la zona nord: mappa e foto pubbliche di Veratour e Pickalbatros.
 - Nomi, orari e note: siti pubblici di Pickalbatros e Veratour e OpenStreetMap, da verificare sul posto.
 - Motore della mappa: [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js), licenza BSD-3-Clause.
 
