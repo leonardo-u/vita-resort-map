@@ -2,7 +2,8 @@
 // Dà le indicazioni e, ogni tanto, una battuta scelta in base a come si sta andando.
 // Per cambiare le battute basta modificare gli elenchi qui sotto.
 (function (root) {
-  const FRASI = {
+  const inglese = Lingua.lingua === 'en', { T } = Lingua;
+  const FRASI_IT = {
     partenza: ['Si parte!', 'Andiamo!', 'Pronti, ciabatte, via!', 'Seguimi, so la strada. Più o meno.'],
     bene: ['Stai andando bene!', 'Ce la puoi fare, tranquillo!', 'Continua così, sei una bussola umana.', 'Ottimo passo!', 'Vai alla grande!', 'Vedi di non perderti, eh.', 'Così si fa!', 'Di questo passo ti meriti un gelato.', 'Che senso dell\'orientamento! Merito mio, ovviamente.'],
     fermo: ['Non gironzolare troppo!', 'Pausa foto? Fai pure, ti aspetto.', 'Ehi, ci sei ancora?', 'Guarda che la meta non viene da te.', 'Sosta abbronzatura?'],
@@ -10,6 +11,15 @@
     quasi: ['Ci sei quasi!', 'Ultimo sforzo!', 'Dai che si vede il traguardo!'],
     arrivo: ['Eccoci arrivati! Visto? Era facile.', 'Eccoci arrivati! Missione compiuta.', 'Arrivo! E senza nemmeno perdersi.'],
   };
+  const FRASI_EN = {
+    partenza: ['Off we go!', "Let's go!", 'Ready, flip-flops, go!', 'Follow me, I know the way. More or less.'],
+    bene: ["You're doing well!", 'You can do it, no worries!', "Keep going, you're a human compass.", 'Nice pace!', "You're doing great!", "Try not to get lost, eh.", "That's the way!", "At this rate you've earned an ice cream.", 'What a sense of direction! All thanks to me, of course.'],
+    fermo: ['No dawdling!', "Photo break? Go ahead, I'll wait.", 'Hey, are you still there?', "The destination won't come to you, you know.", 'Stopping for a tan?'],
+    indietro: ["Hmm, are you sure it's this way?", "You're getting further away, look at the arrow!", "Don't get lost! It's the other way.", "Scenic tour? Fine, but then let's get back on the route."],
+    quasi: ["You're almost there!", 'One last push!', 'Come on, I can see the finish line!'],
+    arrivo: ['Here we are! See? That was easy.', 'Here we are! Mission accomplished.', "We've arrived! And without even getting lost."],
+  };
+  const FRASI = inglese ? FRASI_EN : FRASI_IT;
   const sacchi = {};
   function pesca(tipo) { // tutte le frasi di un elenco prima di ripeterne una
     if (!sacchi[tipo]?.length) sacchi[tipo] = FRASI[tipo].map(f => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
@@ -24,7 +34,7 @@
     suFrase(testo);
     if (!accesa || !sintesi) return;
     const u = new SpeechSynthesisUtterance(testo), mio = ++turno;
-    u.lang = 'it-IT';
+    u.lang = inglese ? 'en-GB' : 'it-IT';
     if (!occupata) return sintesi.speak(u);
     sintesi.cancel();
     setTimeout(() => { if (accesa && mio === turno) sintesi.speak(u); }, 80);
@@ -33,7 +43,7 @@
 
   function parti(nome) {
     st = { prossima: Date.now() + 25000, ultima: Date.now(), svolta: null, metri: null, arrivato: false, quasi: false };
-    parla(`${pesca('partenza')} Destinazione: ${nome}.`, true);
+    parla(`${pesca('partenza')} ${T('Destinazione: {0}.', nome)}`, true);
   }
   // A ogni aggiornamento: pos [lon, lat], metri mancanti, prossima svolta, ferma = posizione messa a mano.
   function passo({ pos, metri, svolta, ferma }) {
@@ -44,8 +54,8 @@
     if (Nav.dist(st.sosta, pos) > 12) { st.sosta = pos; st.da = ora; }
     if (svolta && svolta.metri <= 22 && (!st.svolta || Nav.dist(st.svolta, svolta.punto) > 12)) {
       st.svolta = svolta.punto;
-      const verso = Math.abs(svolta.angolo) > 150 ? 'torna indietro' : `gira a ${svolta.angolo > 0 ? 'destra' : 'sinistra'}`;
-      parla(svolta.metri < 9 ? `Ora ${verso}.` : `Tra ${Math.round(svolta.metri / 5) * 5} metri ${verso}.`, true);
+      const verso = Math.abs(svolta.angolo) > 150 ? T('torna indietro') : T(svolta.angolo > 0 ? 'gira a destra' : 'gira a sinistra');
+      parla(svolta.metri < 9 ? T('Ora {0}.', verso) : T('Tra {0} metri {1}.', Math.round(svolta.metri / 5) * 5, verso), true);
       st.prossima = Math.max(st.prossima, ora + 8000);
       return;
     }

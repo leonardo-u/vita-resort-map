@@ -1,14 +1,15 @@
 'use strict';
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), { T } = Lingua;
+Lingua.pagina();
 const CAT = {
-  ristoranti: ['Ristoranti', '#a8323e', 'M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 3c-3 2-3 8 0 9v9V3'],
-  bar: ['Bar', '#7a4a9e', 'M4 4h16l-8 9ZM12 13v7M8 20h8'],
-  piscine: ['Piscine', '#0a7fa8', 'M2 9c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 16c3-3 5 3 8 0s5 3 8 0 3 0 4 0'],
-  mare: ['Mare', '#0b4f6c', 'M12 3v18M12 4a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9'],
-  servizi: ['Servizi', '#4b5d66', 'M12 10v8M12 5v1'],
-  sport: ['Sport', '#2f7d3b', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3v18'],
-  navetta: ['Navetta', '#8a6400', 'M5 4h14v13H5ZM5 11h14M8 17v3M16 17v3'],
-  miei: ['I miei punti', '#c2255c', 'm12 3 3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1Z'],
+  ristoranti: [T('Ristoranti'), '#a8323e', 'M7 3v7M4 3v4a3 3 0 0 0 6 0V3M7 10v11M17 3c-3 2-3 8 0 9v9V3'],
+  bar: [T('Bar'), '#7a4a9e', 'M4 4h16l-8 9ZM12 13v7M8 20h8'],
+  piscine: [T('Piscine'), '#0a7fa8', 'M2 9c3-3 5 3 8 0s5 3 8 0 3 0 4 0M2 16c3-3 5 3 8 0s5 3 8 0 3 0 4 0'],
+  mare: [T('Mare'), '#0b4f6c', 'M12 3v18M12 4a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9'],
+  servizi: [T('Servizi'), '#4b5d66', 'M12 10v8M12 5v1'],
+  sport: [T('Sport'), '#2f7d3b', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3v18'],
+  navetta: [T('Navetta'), '#8a6400', 'M5 4h14v13H5ZM5 11h14M8 17v3M16 17v3'],
+  miei: [T('I miei punti'), '#c2255c', 'm12 3 3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1Z'],
 };
 const icona = c => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${CAT[c][2]}"/></svg>`;
 
@@ -17,7 +18,17 @@ const leggi = (k, v) => { try { return JSON.parse(localStorage.getItem(k)) ?? v;
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 // un punto salvato male non deve bloccare la mappa
 let miei = leggi('miei', []).filter(p => Number.isFinite(p?.lon) && Number.isFinite(p?.lat)), correzioni = leggi('correzioni', {});
-const luoghi = () => [...miei, ...DATI.luoghi.map(p => ({ ...p, ...(correzioni[p.id]?.lat ? { ingressi: null } : {}), ...correzioni[p.id] }))];
+// luoghi della mappa nella lingua scelta; 'cercabile' tiene anche i testi italiani, così la ricerca vale in entrambe le lingue
+const tradotti = DATI.luoghi.map(p => ({ ...p, nome: T(p.nome), nota: T(p.nota || ''), orari: T(p.orari || ''), fonte: T(p.fonte || ''), altri: p.altri?.map(a => T(a)), ingressi: p.ingressi?.map(i => [i[0], i[1], T(i[2])]),
+  cercabile: [p.nome, Lingua.EN[p.nome], ...(p.altri || []).flatMap(a => [a, Lingua.EN[a]]), p.nota, Lingua.EN[p.nota]].filter(Boolean).join(' ') }));
+const originale = Object.fromEntries(DATI.luoghi.map(p => [p.id, p.nome]));
+function corretto(p) {
+  const c = correzioni[p.id]; if (!c) return p;
+  const r = { ...p, ...(c.lat ? { ingressi: null } : {}), ...c };
+  if (!c.nome || c.nome === originale[p.id] || c.nome === Lingua.EN[originale[p.id]]) r.nome = p.nome; // nome non cambiato dall'utente: resta tradotto
+  return r;
+}
+const luoghi = () => [...miei, ...tradotti.map(corretto)];
 const trova = id => luoghi().find(p => p.id === id);
 const xy = p => [p.lon, p.lat];
 
@@ -61,7 +72,7 @@ const mappa = new maplibregl.Map({
     ],
   },
 });
-mappa.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }), 'bottom-left');
+mappa.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Esri' }), 'bottom-left');
 const zoomCambiato = () => $('mappa').classList.toggle('lontano', mappa.getZoom() < 17);
 mappa.on('zoom', zoomCambiato); zoomCambiato();
 mappa.on('load', () => { disegnaPosizione(); aggiorna(); });
@@ -115,8 +126,8 @@ let primo = true;
 function posizione(p, prec) {
   s.pos = p; s.prec = prec;
   const lontano = Nav.dist(p, CENTRO) > 2000;
-  if (lontano && !s.manuale) avvisa('Il GPS ti vede fuori dal resort: la guida parte quando sei qui.', true);
-  else if (!s.manuale && prec > 40) avvisa(`Segnale GPS debole: posizione precisa a circa ${Math.round(prec)} m. All'aperto migliora.`, true);
+  if (lontano && !s.manuale) avvisa(T('Il GPS ti vede fuori dal resort: la guida parte quando sei qui.'), true);
+  else if (!s.manuale && prec > 40) avvisa(T('Segnale GPS debole: posizione precisa a circa {0} m. All\'aperto migliora.', Math.round(prec)), true);
   else if (!s.manuale) nascondiAvviso();
   if (primo && !lontano && !s.naviga) { primo = false; segui(true); }
   aggiorna(); inquadra();
@@ -125,7 +136,7 @@ let guarda = null;
 const filtro = Gps.crea();
 function avviaGps() {
   if (guarda !== null) return;
-  if (!navigator.geolocation || !isSecureContext) return avvisa('Il GPS funziona solo aprendo la pagina da un indirizzo https.', true);
+  if (!navigator.geolocation || !isSecureContext) return avvisa(T('Il GPS funziona solo aprendo la pagina da un indirizzo https.'), true);
   filtro.azzera();
   guarda = navigator.geolocation.watchPosition(g => {
     if (s.manuale || s.scelgo) return;
@@ -136,7 +147,7 @@ function avviaGps() {
   }, e => {
     if (s.manuale || s.scelgo) return;
     if (e.code === 1) { navigator.geolocation.clearWatch(guarda); guarda = null; }
-    avvisa(e.code === 1 ? 'Permesso di posizione negato. Attivalo nelle impostazioni del browser per questo sito.' : 'Sto cercando il segnale GPS. Se sei al chiuso, esci all\'aperto.', true);
+    avvisa(e.code === 1 ? T('Permesso di posizione negato. Attivalo nelle impostazioni del browser per questo sito.') : T('Sto cercando il segnale GPS. Se sei al chiuso, esci all\'aperto.'), true);
   }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
 }
 // Verso: camminando vale la direzione del GPS, da fermi la bussola.
@@ -184,8 +195,8 @@ function vistaIntera() {
 $('piu').onclick = () => zoom(1); $('meno').onclick = () => zoom(-1); $('intera').onclick = vistaIntera;
 
 // ---- percorso ----
-const metri = m => m < 1000 ? `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`;
-const minuti = sec => `${Math.max(1, Math.round(sec / 60))} min a piedi`;
+const metri = m => m < 1000 ? `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1).replace('.', Lingua.lingua === 'it' ? ',' : '.')} km`;
+const minuti = sec => T('{0} min a piedi', Math.max(1, Math.round(sec / 60)));
 function aggiorna() {
   via = null;
   const p = s.luogo && trova(s.luogo);
@@ -196,14 +207,14 @@ function aggiorna() {
   disegnaPosizione();
   mappa.getSource('rotta')?.setData(via ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: s.naviga && via.agganciato ? cammino() : via.linea } } : vuota);
   if (p) {
-    $('lDist').textContent = $('nDist').textContent = via ? `${metri(via.metri)}, ${minuti(via.secondi)}${via.gradini ? ', con gradini' : ''}` : 'In attesa della tua posizione';
+    $('lDist').textContent = $('nDist').textContent = via ? `${metri(via.metri)}, ${minuti(via.secondi)}${via.gradini ? T(', con gradini') : ''}` : T('In attesa della tua posizione');
     if (s.naviga) istruzioni(p);
   } else if (s.aperta && Date.now() - ultimaLista > 5000) lista();
 }
 // Pochi metri fuori dal vialetto sono errore del GPS: le indicazioni partono dal vialetto.
 const cammino = () => (via.agganciato || (via.fuori > 0 && via.fuori < 15)) && via.linea.length > 2 ? via.linea.slice(1) : via.linea;
 function istruzioni(p) {
-  if (!via) { $('g1').textContent = 'Cerco la tua posizione'; $('g2').textContent = p.nome; return; }
+  if (!via) { $('g1').textContent = T('Cerco la tua posizione'); $('g2').textContent = p.nome; return; }
   const manca = Math.min(...s.piano.mete.map(m => Nav.dist(s.pos, m)));
   if (manca < (p.circa ? 25 : 15)) {
     if (!s.arrivato) { s.arrivato = true; navigator.vibrate?.([200, 100, 200]); Voce.arrivo(); }
@@ -211,13 +222,13 @@ function istruzioni(p) {
   const t = Nav.svolta(cammino()), h = verso();
   if (!s.arrivato) Voce.passo({ pos: s.pos, metri: via.metri, svolta: !via.agganciato && via.fuori > 20 ? null : t, ferma: s.manuale });
   let a;
-  if (s.arrivato) a = 'Sei arrivato';
-  else if (!via.agganciato && via.fuori > 20) a = `Raggiungi il vialetto a ${metri(via.fuori)}`;
-  else if (h != null && Math.abs(Nav.giro(h, Nav.direzione(cammino()))) > 120) a = 'Girati e torna indietro';
-  else if (!t) a = `Dritto per ${metri(via.metri)}`;
+  if (s.arrivato) a = T('Sei arrivato');
+  else if (!via.agganciato && via.fuori > 20) a = T('Raggiungi il vialetto a {0}', metri(via.fuori));
+  else if (h != null && Math.abs(Nav.giro(h, Nav.direzione(cammino()))) > 120) a = T('Girati e torna indietro');
+  else if (!t) a = T('Dritto per {0}', metri(via.metri));
   else {
-    const g = Math.abs(t.angolo) > 150 ? 'torna indietro' : `gira a ${t.angolo > 0 ? 'destra' : 'sinistra'}`;
-    a = t.metri < 12 ? g[0].toUpperCase() + g.slice(1) : `Tra ${metri(t.metri)} ${g}`;
+    const g = Math.abs(t.angolo) > 150 ? T('torna indietro') : T(t.angolo > 0 ? 'gira a destra' : 'gira a sinistra');
+    a = t.metri < 12 ? g[0].toUpperCase() + g.slice(1) : T('Tra {0} {1}', metri(t.metri), g);
   }
   if ($('g1').textContent !== a) $('g1').textContent = a;
   $('g2').textContent = `${p.nome}${via.ingresso ? ` (${via.ingresso})` : ''}, ${metri(via.metri)}`;
@@ -245,7 +256,7 @@ function lista() {
   ultimaLista = Date.now();
   const q = pulito($('cerca').value.trim());
   if (!s.aperta) return;
-  const v = luoghi().filter(p => (!s.cat || p.cat === s.cat) && pulito(`${p.nome} ${(p.altri || []).join(' ')} ${CAT[p.cat][0]} ${p.nota || ''}`).includes(q))
+  const v = luoghi().filter(p => (!s.cat || p.cat === s.cat) && pulito(`${p.nome} ${CAT[p.cat][0]} ${p.nota || ''} ${p.cercabile || ''}`).includes(q))
     .map(p => ({ p, m: s.pos ? Nav.dist(s.pos, xy(p)) : null })).sort((a, b) => a.m - b.m);
   $('lista').replaceChildren(...v.map(({ p, m }) => {
     const b = document.createElement('button'), t = document.createElement('span'), n = document.createElement('b'), o = document.createElement('small');
@@ -254,15 +265,15 @@ function lista() {
     b.onclick = () => apri(p.id); return b;
   }));
   // luoghi di cui si conosce il nome ma non il posto: compaiono solo cercandoli
-  const persi = q.length > 2 ? DATI.ignoti.filter(p => pulito(`${p.nome} ${p.nota}`).includes(q)) : [];
+  const persi = q.length > 2 ? DATI.ignoti.filter(p => pulito(`${p.nome} ${p.nota} ${T(p.nome)} ${T(p.nota)}`).includes(q)) : [];
   $('lista').append(...persi.map(p => {
-    const d = document.createElement('p'), n = document.createElement('b'); d.className = 'ignoto'; n.textContent = p.nome;
-    d.append(n, `${p.nota ? ` ${p.nota}.` : ''} Posizione non nota: se lo trovi, salvalo con il pulsante +.`); return d;
+    const d = document.createElement('p'), n = document.createElement('b'); d.className = 'ignoto'; n.textContent = T(p.nome);
+    d.append(n, `${p.nota ? ` ${T(p.nota)}.` : ''} ${T('Posizione non nota: se lo trovi, salvalo con il pulsante +.')}`); return d;
   }));
-  if (!v.length && !persi.length) $('lista').textContent = 'Nessun luogo trovato. Con il pulsante + puoi salvare il punto in cui sei.';
+  if (!v.length && !persi.length) $('lista').textContent = T('Nessun luogo trovato. Con il pulsante + puoi salvare il punto in cui sei.');
 }
 function categorie() {
-  $('cat').replaceChildren(...[['', 'Tutti'], ...Object.entries(CAT).filter(([k]) => k !== 'miei' || miei.length).map(([k, v]) => [k, v[0]])].map(([k, n]) => {
+  $('cat').replaceChildren(...[['', T('Tutti')], ...Object.entries(CAT).filter(([k]) => k !== 'miei' || miei.length).map(([k, v]) => [k, v[0]])].map(([k, n]) => {
     const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', s.cat === k);
     b.onclick = () => { s.cat = k; categorie(); lista(); filtraPin(); };
     return b;
@@ -278,14 +289,14 @@ const vicino = () => s.pos && Nav.dist(s.pos, CENTRO) <= 2000;
 function testoScelta() {
   const io = s.scelgo === 'io';
   $('sIo').hidden = io || !vicino();
-  $('sFatto').textContent = io ? 'Sono qui' : 'Va bene qui'; $('sFatto').hidden = !s.scelto;
+  $('sFatto').textContent = io ? T('Sono qui') : T('Va bene qui'); $('sFatto').hidden = !s.scelto;
   if (!io) {
-    $('sTitolo').textContent = s.scelto ? 'È il punto giusto?' : 'Tocca la mappa dove si trova il punto';
-    $('sTesto').textContent = s.scelto ? 'Se non è giusto, tocca un altro punto.' : 'Trascina o allarga la mappa per trovare il posto, poi toccalo.';
+    $('sTitolo').textContent = s.scelto ? T('È il punto giusto?') : T('Tocca la mappa dove si trova il punto');
+    $('sTesto').textContent = s.scelto ? T('Se non è giusto, tocca un altro punto.') : T('Trascina o allarga la mappa per trovare il posto, poi toccalo.');
     return;
   }
-  $('sTitolo').textContent = s.scelto ? 'Sei nel punto blu?' : 'Tocca la mappa dove ti trovi';
-  $('sTesto').textContent = s.scelto ? 'Se non è giusto, tocca un altro punto.' : 'Trascina o allarga la mappa per trovare il posto, poi toccalo.';
+  $('sTitolo').textContent = s.scelto ? T('Sei nel punto blu?') : T('Tocca la mappa dove ti trovi');
+  $('sTesto').textContent = s.scelto ? T('Se non è giusto, tocca un altro punto.') : T('Trascina o allarga la mappa per trovare il posto, poi toccalo.');
 }
 // cosa: 'io' = dove sono, 'aggiungi' = nuovo punto personale, 'sposta' = cambia posto al luogo in modifica
 function scegli(cosa) {
@@ -311,9 +322,9 @@ function apri(id) {
   menu(false); segna(null);
   const p = trova(id); s.luogo = id; s.arrivato = false;
   $('lNome').textContent = $('nNome').textContent = p.nome;
-  $('lOrari').textContent = p.orari ? `Orari: ${p.orari}${p.fonte ? ` (${p.fonte}, da verificare)` : ''}` : 'Orari non disponibili';
+  $('lOrari').textContent = p.orari ? T('Orari: {0}', p.orari) + (p.fonte ? T(' ({0}, da verificare)', p.fonte) : '') : T('Orari non disponibili');
   if (p.cat === 'miei') $('lOrari').textContent = p.orari;
-  $('lNota').textContent = p.cat === 'miei' ? 'Lo vedi solo tu, su questo telefono.' : [p.nota, p.altri && `Chiamato anche: ${p.altri.join(', ')}.`].filter(Boolean).join(p.nota?.endsWith('.') ? ' ' : '. '); $('lCirca').hidden = !p.circa;
+  $('lNota').textContent = p.cat === 'miei' ? T('Lo vedi solo tu, su questo telefono.') : [p.nota, p.altri && T('Chiamato anche: {0}.', p.altri.join(', '))].filter(Boolean).join(p.nota?.endsWith('.') ? ' ' : '. '); $('lCirca').hidden = !p.circa;
   mostra('luogo'); filtraPin(); aggiorna(); segui(false);
   const b = new maplibregl.LngLatBounds(xy(p), xy(p)); if (via) via.linea.forEach(c => b.extend(c));
   mappa.fitBounds(b, { padding: { top: 70, left: 50, right: 70, bottom: $('foglio').offsetHeight + 40 }, maxZoom: 18, bearing: 0, duration: 500 });
@@ -328,9 +339,12 @@ $('vai').onclick = () => { avviaGps(); avviaBussola(); s.naviga = true; mostra('
 // Da fermi il GPS può non mandare aggiornamenti: un controllo periodico permette comunque le battute.
 setInterval(() => { if (s.naviga && via && !s.scelgo) istruzioni(trova(s.luogo)); }, 5000);
 Voce.alCambio(t => { $('nFrase').textContent = t; });
-function voce(si) { Voce.accendi(si); $('voce').setAttribute('aria-pressed', si); $('voce').setAttribute('aria-label', 'Voce guida'); }
+function voce(si) { Voce.accendi(si); $('voce').setAttribute('aria-pressed', si); $('voce').setAttribute('aria-label', T('Voce guida')); }
+// il pulsante porta il nome dell'altra lingua; la pagina si ricarica per tradurre tutto
+$('lingua').textContent = Lingua.lingua === 'it' ? 'English' : 'Italiano'; $('lingua').lang = Lingua.lingua === 'it' ? 'en' : 'it';
+$('lingua').onclick = () => { if (scrivi('lingua', Lingua.lingua === 'it' ? 'en' : 'it')) location.reload(); else { menu(false); avvisa(T('Il browser non permette di salvare la lingua scelta.'), false); } };
 $('voce').hidden = !Voce.disponibile; voce(leggi('voce', true));
-$('voce').onclick = () => { const si = $('voce').getAttribute('aria-pressed') !== 'true'; scrivi('voce', si); voce(si); if (si) Voce.parla('Rieccomi!', true); };
+$('voce').onclick = () => { const si = $('voce').getAttribute('aria-pressed') !== 'true'; scrivi('voce', si); voce(si); if (si) Voce.parla(T('Rieccomi!'), true); };
 $('fine').onclick = () => { Voce.ferma(); veglia?.release(); veglia = null; mappa.easeTo({ bearing: 0 }); chiudi(); };
 $('indietro').onclick = chiudi;
 $('cerca').oninput = lista;
@@ -350,10 +364,10 @@ $('segui').onclick = () => { avviaBussola(); if (s.manuale) { s.manuale = false;
 let mod = null;
 function modifica(id) {
   mod = id; const p = id && trova(id), mio = id && miei.some(m => m.id === id);
-  $('mTitolo').textContent = mio ? 'Modifica il tuo punto' : id ? 'Correggi questo luogo' : 'Come si chiama?';
-  $('mNome').value = p?.nome || ''; $('mNome').placeholder = id ? '' : 'Per esempio: la mia camera'; $('mOrari').value = p?.orari || '';
+  $('mTitolo').textContent = mio ? T('Modifica il tuo punto') : id ? T('Correggi questo luogo') : T('Come si chiama?');
+  $('mNome').value = p?.nome || ''; $('mNome').placeholder = id ? '' : T('Per esempio: la mia camera'); $('mOrari').value = p?.orari || '';
   $('mQui').checked = false; $('mSposta').hidden = !id; $('mQuiRiga').style.display = id && vicino() ? 'flex' : 'none';
-  $('mElimina').hidden = !(mio || correzioni[id]); $('mElimina').textContent = mio ? 'Elimina' : 'Ripristina';
+  $('mElimina').hidden = !(mio || correzioni[id]); $('mElimina').textContent = mio ? T('Elimina') : T('Ripristina');
   mostra('modifica'); $('mNome').focus();
 }
 $('salva').onclick = () => {
@@ -379,10 +393,10 @@ $('modifica').onsubmit = e => {
   else if (mio) { Object.assign(mio, { nome, orari }, qui); ok = scrivi('miei', miei); }
   else {
     const p = trova(mod);
-    correzioni[mod] = { ...correzioni[mod], nome, ...(orari !== p.orari ? { orari, fonte: '' } : {}), ...qui }; ok = scrivi('correzioni', correzioni);
+    correzioni[mod] = { ...correzioni[mod], ...(nome !== p.nome ? { nome } : {}), ...(orari !== p.orari ? { orari, fonte: '' } : {}), ...qui }; ok = scrivi('correzioni', correzioni);
   }
   s.cat = ''; disegnaPin(); categorie(); apri(id);
-  if (!ok) avvisa('Il browser non permette di salvare: il punto si perderà alla chiusura.', false);
+  if (!ok) avvisa(T('Il browser non permette di salvare: il punto si perderà alla chiusura.'), false);
 };
 
 new ResizeObserver(() => document.body.style.setProperty('--h', $('foglio').offsetHeight + 'px')).observe($('foglio'));
