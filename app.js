@@ -52,7 +52,8 @@ const mappa = new maplibregl.Map({
     layers: [
       { id: 'terra', type: 'background', paint: { 'background-color': '#efe3c8' } },
       strato('mare', 'fill', 'mare', { 'fill-color': '#8fd0dd' }),
-      strato('campo', 'fill', 'campo', { 'fill-color': '#9cc48b' }),
+      strato('aiuola', 'fill', 'aiuola', { 'fill-color': '#b5d19a', 'fill-outline-color': '#8fb573' }),
+      strato('campo', 'fill', 'campo', { 'fill-color': '#86bd7a' }),
       strato('statale', 'line', 'statale', { 'line-color': '#c9b48a', 'line-width': largo(4, 40) }, tondo),
       // bordo più scuro sotto, bianco sopra: i vialetti si leggono anche da lontano
       strato('bordo1', 'line', 'stradina', { 'line-color': '#c2a878', 'line-width': largo(2.8, 34) }, tondo),
